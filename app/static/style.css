@@ -812,3 +812,7 @@ kbd {
   color: var(--destructive);
   background: var(--accent);
 }
+
+[hidden] {
+  display: none !important;
+}
