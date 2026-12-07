@@ -1,0 +1,5 @@
+flask
+pypdf
+sentence-transformers
+chromadb
+python-dotenv
