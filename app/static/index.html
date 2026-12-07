@@ -42,7 +42,7 @@
         </a>
 
         <div class="nav-actions">
-          <span class="nav-meta">RNSIT · Team LearnLoop</span>
+          <button id="team-btn" type="button" class="btn btn-ghost btn-sm">Team LearnLoop</button>
           <button id="history-btn" type="button" class="btn btn-ghost btn-sm">
             History <span id="history-count" class="count-pill" hidden>0</span>
           </button>
@@ -162,7 +162,7 @@
 
     <footer class="site-footer">
       <div class="footer-inner">
-        <span>Torque · Built by Team LearnLoop, RNS Institute of Technology</span>
+        <span>Torque · Built by <button type="button" class="footer-link team-trigger" style="background:none;border:none;padding:0;font:inherit;cursor:pointer;">Team LearnLoop</button>, RNS Institute of Technology</span>
         <span>General information from indexed statutes, not legal advice. <a href="/admin" class="footer-link">Admin</a></span>
       </div>
     </footer>
@@ -186,6 +186,76 @@
       </div>
       <div id="history-list" class="drawer-body"></div>
     </aside>
+
+    <!-- Meet the Team Modal -->
+    <div id="team-backdrop" class="team-backdrop" hidden></div>
+    <div id="team-modal" class="team-modal" role="dialog" aria-modal="true" aria-labelledby="team-modal-title" hidden>
+      <div class="team-modal-head">
+        <div>
+          <span class="team-eyebrow">RNS Institute of Technology, Bengaluru</span>
+          <h2 id="team-modal-title" class="team-modal-title">Meet Team LearnLoop</h2>
+          <p class="team-modal-sub">The developers behind Torque — Indian Mining Laws Assistant</p>
+        </div>
+        <button id="close-team-btn" type="button" class="btn btn-ghost btn-icon" aria-label="Close team modal">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="team-grid">
+        <div class="team-card team-card-leader">
+          <div class="team-card-top">
+            <span class="team-name">Nayana S</span>
+            <span class="team-badge">Leader</span>
+          </div>
+          <span class="team-meta">CSE-CY · Section B</span>
+        </div>
+
+        <div class="team-card">
+          <div class="team-card-top">
+            <span class="team-name">Shreya S</span>
+          </div>
+          <span class="team-meta">CSE-CY · Section B</span>
+        </div>
+
+        <div class="team-card">
+          <div class="team-card-top">
+            <span class="team-name">Satyam Kumar Thakur</span>
+          </div>
+          <span class="team-meta">CSE-CY · Section B</span>
+        </div>
+
+        <div class="team-card">
+          <div class="team-card-top">
+            <span class="team-name">Rithika</span>
+          </div>
+          <span class="team-meta">CSE-CY · Section B</span>
+        </div>
+
+        <div class="team-card">
+          <div class="team-card-top">
+            <span class="team-name">Chethan Gowda S</span>
+          </div>
+          <span class="team-meta">ECE · Section A</span>
+        </div>
+
+        <div class="team-card">
+          <div class="team-card-top">
+            <span class="team-name">Akash Y Rao</span>
+          </div>
+          <span class="team-meta">ECE · Section A</span>
+        </div>
+      </div>
+
+      <div class="team-guide">
+        <span class="team-guide-label">Faculty Guide</span>
+        <div class="team-guide-row">
+          <span class="team-name">Mrs. Yashaswini Nag M N</span>
+          <span class="team-meta">Department of CSE-CY</span>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script src="/static/app.js"></script>

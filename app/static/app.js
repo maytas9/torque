@@ -312,3 +312,33 @@ async function loadHistory() {
 }
 
 loadHistory();
+
+
+// === Meet Team LearnLoop Modal ===
+(function () {
+  const modal = document.getElementById("team-modal");
+  const backdrop = document.getElementById("team-backdrop");
+  const closeBtn = document.getElementById("close-team-btn");
+  const triggers = [
+    document.getElementById("team-btn"),
+    ...document.querySelectorAll(".team-trigger"),
+  ].filter(Boolean);
+
+  if (!modal || !backdrop) return;
+
+  const openModal = () => {
+    modal.hidden = false;
+    backdrop.hidden = false;
+  };
+  const closeModal = () => {
+    modal.hidden = true;
+    backdrop.hidden = true;
+  };
+
+  triggers.forEach((el) => el.addEventListener("click", openModal));
+  if (closeBtn) closeBtn.addEventListener("click", closeModal);
+  backdrop.addEventListener("click", closeModal);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !modal.hidden) closeModal();
+  });
+})();
