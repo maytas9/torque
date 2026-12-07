@@ -34,6 +34,15 @@ VERSIONS = {
     "factories_act_1948": "1948 Act text",
 }
 
+META_PATH = "data/law_meta.json"
+if os.path.exists(META_PATH):
+    with open(META_PATH, encoding="utf-8") as mf:
+        for k, v in json.load(mf).items():
+            if v.get("title"):
+                TITLES[k] = v["title"]
+            if v.get("version"):
+                VERSIONS[k] = v["version"]
+
 TARGET, MINIMUM = 900, 450
 SECTION = re.compile(r"^(\d+[A-Z]?\.\s+\S|CHAPTER\s)")
 

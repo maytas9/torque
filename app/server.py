@@ -1,14 +1,36 @@
+import os
+from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_from_directory
-from app.ask import answer
+from app.admin import (
+    delete_law_pdf,
+    get_rebuild_status,
+    list_laws,
+    save_law_pdf,
+    start_rebuild,
+)
+from app.ask import answer, get_chunk_count, reload_collection
 from app.db import clear_entries, delete_entry, init_db, list_entries, save_entry
 
+load_dotenv(".env")
+ADMIN_KEY = os.getenv("ADMIN_KEY", "torque-admin")
+
 app = Flask(__name__, static_folder="static")
+app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024  # 50 MB max PDF upload
 init_db()
+
+
+def _check_admin():
+    return request.headers.get("X-Admin-Key", "") == ADMIN_KEY
 
 
 @app.get("/")
 def index():
     return send_from_directory(app.static_folder, "index.html")
+
+
+@app.get("/admin")
+def admin_page():
+    return send_from_directory(app.static_folder, "admin.html")
 
 
 @app.get("/health")
@@ -53,6 +75,66 @@ def remove_history_item(entry_id):
 def clear_history():
     clear_entries()
     return jsonify({"cleared": True})
+
+
+@app.get("/api/admin/laws")
+def admin_list_laws():
+    if not _check_admin():
+        return jsonify({"error": "Invalid admin key."}), 401
+    return jsonify({
+        "laws": list_laws(),
+        "chunks": get_chunk_count(),
+        "rebuild": get_rebuild_status(),
+    })
+
+
+@app.post("/api/admin/upload")
+def admin_upload():
+    if not _check_admin():
+        return jsonify({"error": "Invalid admin key."}), 401
+    file = request.files.get("file")
+    if not file or not file.filename:
+        return jsonify({"error": "Please choose a PDF file to upload."}), 400
+    title = request.form.get("title", "")
+    version = request.form.get("version", "")
+    try:
+        doc = save_law_pdf(file, title=title, version=version)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify({"uploaded": doc, "laws": list_laws()})
+
+
+@app.delete("/api/admin/laws/<doc>")
+def admin_delete_law(doc):
+    if not _check_admin():
+        return jsonify({"error": "Invalid admin key."}), 401
+    try:
+        removed = delete_law_pdf(doc)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    if not removed:
+        return jsonify({"error": "Law PDF not found."}), 404
+    return jsonify({"deleted": doc, "laws": list_laws()})
+
+
+@app.post("/api/admin/rebuild")
+def admin_rebuild():
+    if not _check_admin():
+        return jsonify({"error": "Invalid admin key."}), 401
+    started = start_rebuild(on_complete=reload_collection)
+    if not started:
+        return jsonify({"error": "A rebuild is already running.", "rebuild": get_rebuild_status()}), 409
+    return jsonify({"started": True, "rebuild": get_rebuild_status()})
+
+
+@app.get("/api/admin/rebuild/status")
+def admin_rebuild_status():
+    if not _check_admin():
+        return jsonify({"error": "Invalid admin key."}), 401
+    return jsonify({
+        "chunks": get_chunk_count(),
+        "rebuild": get_rebuild_status(),
+    })
 
 
 if __name__ == "__main__":

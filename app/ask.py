@@ -8,6 +8,16 @@ load_dotenv()
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 embedder = SentenceTransformer("all-MiniLM-L6-v2")
 col = chromadb.PersistentClient(path="chroma_db").get_collection("mining_laws")
+
+
+def reload_collection():
+    global col
+    col = chromadb.PersistentClient(path="chroma_db").get_collection("mining_laws")
+    return col.count()
+
+
+def get_chunk_count():
+    return col.count()
 client = genai.Client()
 
 CORE = ["mines_act_1952", "mines_rules_1955", "coal_mines_regulations_2017",

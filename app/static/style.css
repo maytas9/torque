@@ -816,3 +816,155 @@ kbd {
 [hidden] {
   display: none !important;
 }
+
+/* Admin Page Layout */
+.admin-gate {
+  max-width: 520px;
+  margin: 48px auto 0;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.admin-gate-title {
+  font-family: var(--font-montserrat);
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.admin-sub {
+  font-size: 0.92rem;
+  color: var(--muted-foreground);
+}
+
+.admin-gate-form {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.admin-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.admin-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.admin-card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.field-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.field-input {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: calc(var(--radius) - 2px);
+  border: 1px solid var(--input);
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  outline: none;
+}
+
+.field-input:focus {
+  border-color: var(--card-edge-hover);
+}
+
+.admin-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.admin-msg {
+  font-size: 0.82rem;
+  color: var(--muted-foreground);
+}
+
+.admin-msg.error {
+  color: var(--destructive);
+}
+
+.log-box {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  line-height: 1.5;
+  padding: 12px;
+  border-radius: calc(var(--radius) - 2px);
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--muted-foreground);
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+.laws-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.law-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: calc(var(--radius) - 2px);
+  border: 1px solid var(--border);
+  background: var(--background);
+}
+
+.law-info {
+  min-width: 0;
+}
+
+.law-title {
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.law-meta {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--muted-foreground);
+}
+
+.footer-link {
+  color: var(--muted-foreground);
+  text-decoration: none;
+  margin-left: 10px;
+}
+
+.footer-link:hover {
+  color: var(--brand);
+}
+
+@media (max-width: 720px) {
+  .admin-grid {
+    grid-template-columns: 1fr;
+  }
+  .admin-gate-form {
+    flex-direction: column;
+  }
+}
