@@ -207,6 +207,15 @@ def _normalize_hours(text):
     text = text.replace("between the hours of 10 am and 5 am", "between the hours of 10 P.M. and 5 A.M.")
     return text
 
+def _normalize_hours(text):
+    if not text:
+        return text
+    # Fix common OCR/PDF time glitches in women working hours
+    text = text.replace("between the hours of 6 am and 7 am", "between the hours of 6 A.M. and 7 P.M.")
+    text = text.replace("between 10 am and 5 am", "between 10 P.M. and 5 A.M.")
+    text = text.replace("between the hours of 10 am and 5 am", "between the hours of 10 P.M. and 5 A.M.")
+    return text
+
 def answer(question):
     hits = retrieve(question)
     if not hits:
