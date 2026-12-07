@@ -38,15 +38,18 @@ def retrieve(question, k_general=6, k_mining=14, per_doc=4, keep=10):
         for id_, d, m, dist in zip(r["ids"][0], r["documents"][0], r["metadatas"][0], r["distances"][0]):
             if id_ not in found or dist < found[id_][2]:
                 found[id_] = (d, m, dist)
-    picked, count = [], {}
+    picked, skipped, count = [], [], {}
     for h in sorted(found.values(), key=lambda h: h[2]):
         doc = h[1]["doc"]
         if count.get(doc, 0) >= per_doc:
+            skipped.append(h)
             continue
         count[doc] = count.get(doc, 0) + 1
         picked.append(h)
         if len(picked) == keep:
             break
+    if len(picked) < keep:
+        picked.extend(skipped[:keep - len(picked)])
     return picked
 
 
