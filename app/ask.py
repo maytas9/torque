@@ -30,7 +30,7 @@ STOPWORDS = {
 
 SYNONYMS = {
     "overtime": ['"overtime"', '"extra hours"', '"double shift"', '"spread over"', '"extra wages"'],
-    "boss": ['"owner"', '"agent"', '"manager"', '"employer"', '"manager's agent"'],
+    "boss": ['"owner"', '"agent"', '"manager"', '"employer"', '"manager\'s agent"'],
     "worker": ['"employee"', '"miner"', '"employed in a mine"', '"adult worker"', '"persons employed"'],
     "hurt": ['"injury"', '"bodily injury"', '"serious bodily injury"', '"accident"', '"loss of life"', '"danger"'],
     "fired": ['"retrenchment"', '"discharge"', '"dismissal"', '"termination"'],
