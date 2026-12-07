@@ -1,7 +1,6 @@
 flask
 gunicorn
 pypdf
-chromadb
 python-dotenv
 google-genai
 wordninja

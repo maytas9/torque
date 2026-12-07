@@ -1,31 +1,56 @@
-import os, re, sys, time
+import os, re, sqlite3, sys, time
+from pathlib import Path
 from dotenv import load_dotenv
-import chromadb
-from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2
 from google import genai
 
 load_dotenv()
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-from pathlib import Path
-ONNXMiniLM_L6_V2.DOWNLOAD_PATH = Path("onnx_cache")
-embedder = ONNXMiniLM_L6_V2()
-col = chromadb.PersistentClient(path="chroma_db").get_collection("mining_laws")
+DB_PATH = Path("data/torque_fts.db")
 
-
-def reload_collection():
-    global col
-    col = chromadb.PersistentClient(path="chroma_db").get_collection("mining_laws")
-    return col.count()
-
-
-def get_chunk_count():
-    return col.count()
 client = genai.Client()
 
-CORE = ["mines_act_1952", "mines_rules_1955", "coal_mines_regulations_2017",
-        "metalliferous_mines_regulations_1961", "oil_mines_regulations_2017",
-        "mine_rescue_rules_1985", "mines_creche_rules_1966",
-        "mines_vocational_training_rules_1966"]
+CORE = [
+    "mines_act_1952", "mines_rules_1955", "coal_mines_regulations_2017",
+    "metalliferous_mines_regulations_1961", "oil_mines_regulations_2017",
+    "mine_rescue_rules_1985", "mines_creche_rules_1966",
+    "mines_vocational_training_rules_1966",
+]
+
+STOPWORDS = {
+    "a", "about", "act", "all", "am", "an", "and", "any", "are", "as", "at",
+    "be", "been", "being", "by", "can", "could", "did", "do", "does",
+    "explain", "for", "from", "had", "has", "have", "how", "i", "if", "in",
+    "into", "is", "it", "its", "law", "laws", "me", "mine", "miner", "miners",
+    "mines", "mining", "not", "of", "on", "or", "please", "rule", "rules",
+    "should", "so", "some", "such", "tell", "than", "that", "the", "their",
+    "them", "then", "there", "these", "they", "this", "those", "to", "was",
+    "were", "what", "when", "where", "which", "who", "why", "will", "with",
+    "worker", "workers", "would",
+}
+
+SYNONYMS = {
+    "underground": ['"below ground"', '"underground"'],
+    "surface": ['"above ground"', '"opencast"', '"surface"'],
+    "working": ['"work"', '"working"', '"shift"'],
+    "hours": ['"hours"', '"hour"', '"shift"', '"spreadover"'],
+    "overtime": ['"overtime"', '"extra wages"'],
+    "salary": ['"wages"', '"remuneration"'],
+    "pay": ['"wages"', '"payment"'],
+    "holiday": ['"weekly day of rest"', '"leave"', '"rest"'],
+    "vacation": ['"leave with wages"', '"annual leave"'],
+    "child": ['"adolescent"', '"young person"', '"age"'],
+    "children": ['"adolescent"', '"young person"', '"age"'],
+    "minor": ['"adolescent"', '"young person"', '"age"'],
+    "minors": ['"adolescent"', '"young person"', '"age"'],
+    "women": ['"woman"', '"female"', '"creche"'],
+    "female": ['"woman"', '"women"', '"creche"'],
+    "penalty": ['"penalty"', '"punishment"', '"imprisonment"', '"fine"'],
+    "fine": ['"fine"', '"penalty"', '"punishment"'],
+    "accident": ['"accident"', '"injury"', '"dangerous occurrence"'],
+    "medical": ['"medical"', '"health"', '"first aid"', '"examination"'],
+    "training": ['"vocational training"', '"training"'],
+    "rescue": ['"rescue"', '"recovery"'],
+}
 
 INSTRUCTIONS = """You are Torque, an assistant that explains Indian mining laws in simple English.
 Rules:
@@ -39,17 +64,75 @@ Rules:
 - End with one line: This is general information, not legal advice."""
 
 
+def _connect():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def get_chunk_count():
+    if not DB_PATH.exists():
+        return 0
+    with _connect() as conn:
+        return conn.execute("SELECT COUNT(*) FROM mining_laws").fetchone()[0]
+
+
+def reload_collection():
+    return get_chunk_count()
+
+
+def _fts_query(question):
+    tokens = re.findall(r"[A-Za-z0-9]+", question.lower())
+    filtered = [t for t in tokens if t not in STOPWORDS and len(t) > 1]
+    terms = filtered or tokens
+    if not terms:
+        return ""
+    clauses = []
+    for t in terms[:12]:
+        if t in SYNONYMS:
+            clauses.extend(SYNONYMS[t])
+        else:
+            clauses.append(f'"{t}"')
+    # Deduplicate while preserving order
+    return " OR ".join(dict.fromkeys(clauses))
+
+
 def retrieve(question, k_general=6, k_mining=14, per_doc=4, keep=10):
-    emb = [v.tolist() if hasattr(v, "tolist") else list(v) for v in embedder([question])]
+    q = _fts_query(question)
+    if not q or not DB_PATH.exists():
+        return []
+
     found = {}
-    for where, k in ((None, k_general), ({"doc": {"$in": CORE}}, k_mining)):
-        kwargs = dict(query_embeddings=emb, n_results=k)
-        if where:
-            kwargs["where"] = where
-        r = col.query(**kwargs)
-        for id_, d, m, dist in zip(r["ids"][0], r["documents"][0], r["metadatas"][0], r["distances"][0]):
-            if id_ not in found or dist < found[id_][2]:
-                found[id_] = (d, m, dist)
+    placeholders = ",".join("?" for _ in CORE)
+    with _connect() as conn:
+        queries = [
+            (
+                "SELECT id, doc, title, text, version, page_start, page_end, bm25(mining_laws, 0, 0, 2.0, 1.0, 0, 0, 0) AS score "
+                "FROM mining_laws WHERE mining_laws MATCH ? ORDER BY score LIMIT ?",
+                (q, k_general),
+                1.0,
+            ),
+            (
+                f"SELECT id, doc, title, text, version, page_start, page_end, bm25(mining_laws, 0, 0, 2.0, 1.0, 0, 0, 0) AS score "
+                f"FROM mining_laws WHERE mining_laws MATCH ? AND doc IN ({placeholders}) ORDER BY score LIMIT ?",
+                (q, *CORE, k_mining),
+                1.35,  # Boost core mining laws (more negative = better)
+            ),
+        ]
+        for sql, params, boost in queries:
+            for row in conn.execute(sql, params):
+                id_ = row["id"]
+                score = float(row["score"]) * boost
+                meta = {
+                    "doc": row["doc"],
+                    "title": row["title"],
+                    "version": row["version"],
+                    "page_start": row["page_start"],
+                    "page_end": row["page_end"],
+                }
+                if id_ not in found or score < found[id_][2]:
+                    found[id_] = (row["text"], meta, score)
+
     picked, skipped, count = [], [], {}
     for h in sorted(found.values(), key=lambda h: h[2]):
         doc = h[1]["doc"]
@@ -98,7 +181,7 @@ def cited_numbers(text, n):
 
 def answer(question):
     hits = retrieve(question)
-    if hits[0][2] > 0.65:
+    if not hits:
         return "I couldn't find that in the mining laws I have.", [], hits
     excerpts = "\n\n".join(
         f"[{i + 1}] {m['title']}, page {m['page_start']}:\n{d}"
@@ -120,8 +203,8 @@ if __name__ == "__main__":
         if sources:
             print("\nSources used:")
             for i, m, dist in sources:
-                print(f"  [{i}] {m['title']}, page {m['page_start']}  (distance {dist:.2f})")
+                print(f"  [{i}] {m['title']}, page {m['page_start']}  (score {dist:.2f})")
         elif hits:
             print("\nNo excerpt was cited. Closest passages searched:")
             for d, m, dist in hits[:3]:
-                print(f"  {m['title']}, page {m['page_start']}  (distance {dist:.2f})")
+                print(f"  {m['title']}, page {m['page_start']}  (score {dist:.2f})")

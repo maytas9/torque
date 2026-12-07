@@ -3,14 +3,12 @@ services:
     name: torque
     runtime: python
     plan: free
-    buildCommand: pip install -r requirements.txt && python -c "from pathlib import Path; from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2; ONNXMiniLM_L6_V2.DOWNLOAD_PATH = Path('onnx_cache'); ONNXMiniLM_L6_V2()(['warmup'])"
+    buildCommand: pip install -r requirements.txt
     startCommand: gunicorn app.server:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.6
-      - key: OMP_NUM_THREADS
-        value: "1"
       - key: GEMINI_API_KEY
         sync: false
       - key: ADMIN_KEY
