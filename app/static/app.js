@@ -198,7 +198,7 @@ async function submitQuestion(question) {
       loadHistory();
     }
   } catch (err) {
-    fillBotCard(botCard, "Could not reach the Torque server. Make sure Flask is running.", [], true);
+    fillBotCard(botCard, "Torque is waking up or temporarily busy — please wait 30 seconds and try again.", [], true);
   } finally {
     sendBtn.disabled = false;
     input.focus();

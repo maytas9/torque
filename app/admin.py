@@ -165,6 +165,9 @@ def start_rebuild(on_complete=None):
     with _lock:
         if _state["running"]:
             return False
+        if not glob.glob(os.path.join(DATA_DIR, "*.pdf")):
+            _state["last_error"] = "No PDFs on server disk. Rebuild locally and push data/torque_fts.db."
+            return False
         _state.update({
             "running": True,
             "step": "Extracting text from PDFs...",
@@ -176,7 +179,7 @@ def start_rebuild(on_complete=None):
         steps = [
             ("Extracting text from PDFs...", [sys.executable, "app/extract_text.py"]),
             ("Splitting laws into chunks...", [sys.executable, "app/make_chunks.py"]),
-            ("Rebuilding vector database (2-5 min)...", [sys.executable, "app/build_index.py"]),
+            ("Rebuilding SQLite FTS5 index...", [sys.executable, "app/build_index.py"]),
         ]
         logs = []
         try:
