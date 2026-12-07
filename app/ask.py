@@ -29,6 +29,14 @@ STOPWORDS = {
 }
 
 SYNONYMS = {
+    "overtime": ['"overtime"', '"extra hours"', '"double shift"', '"spread over"', '"extra wages"'],
+    "boss": ['"owner"', '"agent"', '"manager"', '"employer"', '"manager's agent"'],
+    "worker": ['"employee"', '"miner"', '"employed in a mine"', '"adult worker"', '"persons employed"'],
+    "hurt": ['"injury"', '"bodily injury"', '"serious bodily injury"', '"accident"', '"loss of life"', '"danger"'],
+    "fired": ['"retrenchment"', '"discharge"', '"dismissal"', '"termination"'],
+    "salary": ['"wages"', '"remuneration"', '"weekly payment"', '"rate of pay"'],
+    "drinking water": ['"water supply"', '"cool drinking water"', '"hydration"'],
+    "toilet": ['"latrines"', '"urinals"', '"sanitary facilities"'],
     "underground": ['"below ground"', '"underground"'],
     "surface": ['"above ground"', '"opencast"', '"surface"'],
     "working": ['"work"', '"working"', '"shift"'],
