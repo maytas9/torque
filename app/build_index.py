@@ -1,11 +1,11 @@
 import json
 import chromadb
-from sentence_transformers import SentenceTransformer
+from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2
 
 chunks = [json.loads(line) for line in open("data/chunks.jsonl", encoding="utf-8")]
 print("chunks loaded:", len(chunks), flush=True)
 
-model = SentenceTransformer("all-MiniLM-L6-v2")
+embedder = ONNXMiniLM_L6_V2()
 client = chromadb.PersistentClient(path="chroma_db")
 try:
     client.delete_collection("mining_laws")
@@ -17,7 +17,7 @@ BATCH = 64
 for i in range(0, len(chunks), BATCH):
     batch = chunks[i:i + BATCH]
     texts = [f"{c['title']}: {c['text']}" for c in batch]
-    emb = model.encode(texts, normalize_embeddings=True, show_progress_bar=False).tolist()
+    emb = [v.tolist() if hasattr(v, "tolist") else list(v) for v in embedder(texts)]
     col.add(
         ids=[c["id"] for c in batch],
         embeddings=emb,

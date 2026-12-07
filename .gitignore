@@ -1,7 +1,6 @@
 venv/
 .env
 __pycache__/
-chroma_db/
 *.db
 data/coal_mines_regulations_2017.pdf
 data/*.pdf

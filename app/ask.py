@@ -1,12 +1,12 @@
 import os, re, sys, time
 from dotenv import load_dotenv
 import chromadb
-from sentence_transformers import SentenceTransformer
+from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2
 from google import genai
 
 load_dotenv()
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-embedder = SentenceTransformer("all-MiniLM-L6-v2")
+embedder = ONNXMiniLM_L6_V2()
 col = chromadb.PersistentClient(path="chroma_db").get_collection("mining_laws")
 
 
@@ -38,7 +38,7 @@ Rules:
 
 
 def retrieve(question, k_general=6, k_mining=14, per_doc=4, keep=10):
-    emb = embedder.encode([question], normalize_embeddings=True).tolist()
+    emb = [v.tolist() if hasattr(v, "tolist") else list(v) for v in embedder([question])]
     found = {}
     for where, k in ((None, k_general), ({"doc": {"$in": CORE}}, k_mining)):
         kwargs = dict(query_embeddings=emb, n_results=k)
