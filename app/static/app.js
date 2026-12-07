@@ -342,3 +342,51 @@ loadHistory();
     if (e.key === "Escape" && !modal.hidden) closeModal();
   });
 })();
+
+// === Interactive Excerpt Modal Handler ===
+document.addEventListener("click", async (e) => {
+  const sourceEl = e.target.closest(".source-item");
+  if (!sourceEl) return;
+  const doc = sourceEl.dataset.doc;
+  const page = sourceEl.dataset.page || "1";
+  if (!doc) return;
+
+  const modal = document.getElementById("excerpt-modal");
+  const backdrop = document.getElementById("excerpt-backdrop");
+  const titleEl = document.getElementById("excerpt-modal-title");
+  const subEl = document.getElementById("excerpt-page-sub");
+  const bodyEl = document.getElementById("excerpt-body");
+  if (!modal || !backdrop) return;
+
+  modal.hidden = false;
+  backdrop.hidden = false;
+  bodyEl.innerHTML = "<p>Loading official statutory excerpt...</p>";
+
+  try {
+    const res = await fetch(`/api/chunk?doc=${encodeURIComponent(doc)}&page=${encodeURIComponent(page)}`);
+    if (!res.ok) throw new Error("Failed to load chunk");
+    const data = await res.json();
+    titleEl.textContent = data.title;
+    subEl.textContent = `Official Government Excerpt · Page ${data.page}`;
+    bodyEl.textContent = data.text;
+  } catch (err) {
+    bodyEl.innerHTML = "<p style='color: #ef4444;'>Could not load official excerpt from database.</p>";
+  }
+});
+
+document.addEventListener("click", (e) => {
+  if (e.target.closest("#close-excerpt-btn") || e.target.id === "excerpt-backdrop") {
+    const modal = document.getElementById("excerpt-modal");
+    const backdrop = document.getElementById("excerpt-backdrop");
+    if (modal) modal.hidden = true;
+    if (backdrop) backdrop.hidden = true;
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    const modal = document.getElementById("excerpt-modal");
+    const backdrop = document.getElementById("excerpt-backdrop");
+    if (modal) modal.hidden = true;
+    if (backdrop) backdrop.hidden = true;
+  }
+});

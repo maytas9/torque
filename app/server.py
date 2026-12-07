@@ -142,3 +142,28 @@ def admin_rebuild_status():
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=False)
+
+@app.route("/api/chunk")
+def api_get_chunk():
+    doc = request.args.get("doc", "")
+    page = request.args.get("page", "1")
+    import sqlite3
+    conn = sqlite3.connect("data/torque_fts.db")
+    conn.row_factory = sqlite3.Row
+    row = conn.execute(
+        "SELECT title, page_start, text FROM mining_laws WHERE doc = ? AND page_start = ?",
+        (doc, page)
+    ).fetchone()
+    if not row:
+        row = conn.execute(
+            "SELECT title, page_start, text FROM mining_laws WHERE doc = ?",
+            (doc,)
+        ).fetchone()
+    conn.close()
+    if not row:
+        return jsonify({"error": "Chunk not found"}), 404
+    return jsonify({
+        "title": row["title"],
+        "page": row["page_start"],
+        "text": row["text"]
+    })

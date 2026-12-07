@@ -1101,3 +1101,40 @@ html.dark .team-guide {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+
+/* === Excerpt Preview Modal Styles === */
+.excerpt-modal {
+  width: min(680px, calc(100vw - 2rem));
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+}
+.excerpt-body-content {
+  margin-top: 0.5rem;
+  padding: 1rem;
+  background: rgba(17, 24, 39, 0.03);
+  border: 1px solid rgba(17, 24, 39, 0.08);
+  border-radius: 10px;
+  font-family: 'Geist Mono', monospace;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-y: auto;
+  max-height: 50vh;
+}
+html.dark .excerpt-body-content {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+.source-item.clickable-source {
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.source-item.clickable-source:hover {
+  opacity: 1;
+  text-decoration: underline;
+  color: #2563eb;
+}
+html.dark .source-item.clickable-source:hover {
+  color: #60a5fa;
+}
