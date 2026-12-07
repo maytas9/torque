@@ -3,8 +3,8 @@ services:
     name: torque
     runtime: python
     plan: free
-    buildCommand: pip install -r requirements.txt && python -c "from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2; ONNXMiniLM_L6_V2()"
-    startCommand: gunicorn app.server:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app.server:app
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
