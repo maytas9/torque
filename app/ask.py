@@ -6,6 +6,8 @@ from google import genai
 
 load_dotenv()
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+from pathlib import Path
+ONNXMiniLM_L6_V2.DOWNLOAD_PATH = Path("onnx_cache")
 embedder = ONNXMiniLM_L6_V2()
 col = chromadb.PersistentClient(path="chroma_db").get_collection("mining_laws")
 
