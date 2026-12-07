@@ -1,3 +1,4 @@
+import hmac
 import os
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_from_directory
@@ -12,7 +13,7 @@ from app.ask import answer, get_chunk_count, reload_collection
 from app.db import clear_entries, delete_entry, init_db, list_entries, save_entry
 
 load_dotenv(".env")
-ADMIN_KEY = os.getenv("ADMIN_KEY", "torque-admin")
+ADMIN_KEY = os.getenv("ADMIN_KEY", "").strip()
 
 app = Flask(__name__, static_folder="static")
 app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024  # 50 MB max PDF upload
@@ -20,7 +21,9 @@ init_db()
 
 
 def _check_admin():
-    return request.headers.get("X-Admin-Key", "") == ADMIN_KEY
+    if not ADMIN_KEY:
+        return False
+    return hmac.compare_digest(request.headers.get("X-Admin-Key", ""), ADMIN_KEY)
 
 
 @app.get("/")
