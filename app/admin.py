@@ -70,20 +70,43 @@ def _save_meta(meta):
 
 
 def list_laws():
+    import sqlite3
     meta = _load_meta()
-    laws = []
+    laws_by_doc = {}
+
     for path in sorted(glob.glob(os.path.join(DATA_DIR, "*.pdf"))):
         fname = os.path.basename(path)
         doc = os.path.splitext(fname)[0]
         custom = meta.get(doc, {})
-        laws.append({
+        laws_by_doc[doc] = {
             "doc": doc,
             "filename": fname,
             "title": custom.get("title") or DEFAULT_TITLES.get(doc, doc.replace("_", " ").title()),
             "version": custom.get("version") or DEFAULT_VERSIONS.get(doc, "Uploaded version"),
             "size_kb": round(os.path.getsize(path) / 1024, 1),
-        })
-    return laws
+        }
+
+    fts_path = os.path.join(DATA_DIR, "torque_fts.db")
+    if os.path.exists(fts_path):
+        conn = sqlite3.connect(fts_path)
+        try:
+            rows = conn.execute(
+                "SELECT doc, MIN(title), MIN(version) FROM mining_laws GROUP BY doc ORDER BY doc"
+            ).fetchall()
+            for doc, title, version in rows:
+                if doc not in laws_by_doc:
+                    custom = meta.get(doc, {})
+                    laws_by_doc[doc] = {
+                        "doc": doc,
+                        "filename": f"{doc}.pdf",
+                        "title": custom.get("title") or title or DEFAULT_TITLES.get(doc, doc.replace("_", " ").title()),
+                        "version": custom.get("version") or version or DEFAULT_VERSIONS.get(doc, "Indexed"),
+                        "size_kb": 0.0,
+                    }
+        finally:
+            conn.close()
+
+    return [laws_by_doc[k] for k in sorted(laws_by_doc)]
 
 
 def save_law_pdf(file_storage, title="", version=""):
