@@ -9,6 +9,14 @@ const clearBtn = document.getElementById("clear-btn");
 const newChatBtn = document.getElementById("new-chat-btn");
 const themeToggle = document.getElementById("theme-toggle");
 
+const historyBtn = document.getElementById("history-btn");
+const historyCount = document.getElementById("history-count");
+const historyBackdrop = document.getElementById("history-backdrop");
+const historyDrawer = document.getElementById("history-drawer");
+const historyList = document.getElementById("history-list");
+const closeDrawerBtn = document.getElementById("close-drawer-btn");
+const clearHistoryBtn = document.getElementById("clear-history-btn");
+
 window.addEventListener("scroll", () => {
   navbar.classList.toggle("scrolled", window.scrollY > 8);
 }, { passive: true });
@@ -187,6 +195,7 @@ async function submitQuestion(question) {
       fillBotCard(botCard, data.error || "Request failed.", [], true);
     } else {
       fillBotCard(botCard, data.answer, data.sources || []);
+      loadHistory();
     }
   } catch (err) {
     fillBotCard(botCard, "Could not reach the Torque server. Make sure Flask is running.", [], true);
@@ -195,3 +204,111 @@ async function submitQuestion(question) {
     input.focus();
   }
 }
+
+/* History Drawer Logic */
+function openDrawer() {
+  historyBackdrop.hidden = false;
+  historyDrawer.hidden = false;
+  loadHistory();
+}
+
+function closeDrawer() {
+  historyBackdrop.hidden = true;
+  historyDrawer.hidden = true;
+}
+
+historyBtn.addEventListener("click", openDrawer);
+closeDrawerBtn.addEventListener("click", closeDrawer);
+historyBackdrop.addEventListener("click", closeDrawer);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !historyDrawer.hidden) closeDrawer();
+});
+
+clearHistoryBtn.addEventListener("click", async () => {
+  await fetch("/history", { method: "DELETE" });
+  loadHistory();
+});
+
+function formatTimestamp(iso) {
+  try {
+    return new Date(iso).toLocaleString(undefined, {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return iso;
+  }
+}
+
+function openHistoryEntry(item) {
+  enterChatMode();
+  chatThread.innerHTML = "";
+  appendUserCard(item.question);
+  const botCard = document.createElement("article");
+  botCard.className = "card-chai msg-card";
+  chatThread.appendChild(botCard);
+  fillBotCard(botCard, item.answer, item.sources || []);
+  closeDrawer();
+}
+
+async function loadHistory() {
+  try {
+    const res = await fetch("/history");
+    const data = await res.json();
+    const items = data.items || [];
+
+    historyCount.textContent = String(items.length);
+    historyCount.hidden = items.length === 0;
+    clearHistoryBtn.hidden = items.length === 0;
+
+    historyList.innerHTML = "";
+    if (items.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "history-empty";
+      empty.textContent = "No saved questions yet. Ask Torque anything to start building history.";
+      historyList.appendChild(empty);
+      return;
+    }
+
+    items.forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "card-chai history-item";
+
+      const openBtn = document.createElement("button");
+      openBtn.type = "button";
+      openBtn.className = "history-open";
+      openBtn.addEventListener("click", () => openHistoryEntry(item));
+
+      const q = document.createElement("span");
+      q.className = "history-q";
+      q.textContent = item.question;
+
+      const meta = document.createElement("span");
+      meta.className = "history-meta";
+      const srcCount = (item.sources || []).length;
+      meta.textContent = `${formatTimestamp(item.created_at)} · ${srcCount} source${srcCount === 1 ? "" : "s"}`;
+
+      openBtn.append(q, meta);
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "history-del";
+      delBtn.title = "Delete entry";
+      delBtn.setAttribute("aria-label", "Delete history entry");
+      delBtn.textContent = "×";
+      delBtn.addEventListener("click", async () => {
+        await fetch(`/history/${item.id}`, { method: "DELETE" });
+        loadHistory();
+      });
+
+      row.append(openBtn, delBtn);
+      historyList.appendChild(row);
+    });
+  } catch (err) {
+    console.error("Failed to load history:", err);
+  }
+}
+
+loadHistory();

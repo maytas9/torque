@@ -43,6 +43,9 @@
 
         <div class="nav-actions">
           <span class="nav-meta">RNSIT · Team LearnLoop</span>
+          <button id="history-btn" type="button" class="btn btn-ghost btn-sm">
+            History <span id="history-count" class="count-pill" hidden>0</span>
+          </button>
           <button id="new-chat-btn" type="button" class="btn btn-outline btn-sm">New chat</button>
           <button id="theme-toggle" type="button" class="btn btn-ghost btn-icon" aria-label="Toggle theme" title="Toggle dark/light theme">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -55,7 +58,7 @@
     </header>
 
     <main class="container">
-      <!-- Hero Header (compact once chatting starts) -->
+      <!-- Hero Header -->
       <section id="hero" class="hero">
         <span class="animated-badge">
           <span class="badge-glint" aria-hidden="true"></span>
@@ -105,7 +108,7 @@
       <!-- Live Conversation Thread -->
       <section id="chat-thread" class="chat-thread" aria-live="polite" hidden></section>
 
-      <!-- Starter Question Cards + Stat Strip (shown before first question) -->
+      <!-- Starter Question Cards + Stat Strip -->
       <section id="landing-blocks" class="landing-blocks">
         <div class="section-head">
           <h2>Try a common question</h2>
@@ -138,7 +141,6 @@
           </button>
         </div>
 
-        <!-- ChaiUI Stat Strip -->
         <div class="card-chai stat-strip">
           <div class="stat-item">
             <span class="stat-value">14</span>
@@ -164,6 +166,26 @@
         <span>General information from indexed statutes, not legal advice.</span>
       </div>
     </footer>
+
+    <!-- ChaiUI History Drawer -->
+    <div id="history-backdrop" class="drawer-backdrop" hidden></div>
+    <aside id="history-drawer" class="drawer" aria-label="Chat history" hidden>
+      <div class="drawer-head">
+        <div>
+          <h2 class="drawer-title">Chat History</h2>
+          <p class="drawer-sub">Saved locally in SQLite</p>
+        </div>
+        <div class="drawer-head-actions">
+          <button id="clear-history-btn" type="button" class="btn btn-ghost btn-sm btn-danger-text" hidden>Clear all</button>
+          <button id="close-drawer-btn" type="button" class="btn btn-ghost btn-icon" aria-label="Close history">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 6 6 18M6 6l12 12"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div id="history-list" class="drawer-body"></div>
+    </aside>
   </div>
 
   <script src="/static/app.js"></script>

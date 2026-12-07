@@ -668,3 +668,147 @@ kbd {
     transition: none !important;
   }
 }
+
+/* History Count Pill & ChaiUI Slide-In Drawer */
+.count-pill {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--highlight);
+}
+
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(0 0 0 / 0.52);
+  backdrop-filter: blur(2px);
+  animation: chai-fade 0.15s ease;
+}
+
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  width: min(400px, 92vw);
+  background: var(--background);
+  border-left: 1px solid var(--card-edge);
+  display: flex;
+  flex-direction: column;
+  animation: chai-drawer-right 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes chai-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes chai-drawer-right {
+  from { transform: translateX(100%); }
+  to   { transform: none; }
+}
+
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.drawer-title {
+  font-family: var(--font-montserrat);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.drawer-sub {
+  font-size: 0.78rem;
+  color: var(--muted-foreground);
+}
+
+.drawer-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-danger-text {
+  color: var(--destructive);
+}
+
+.drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.history-empty {
+  text-align: center;
+  padding: 40px 16px;
+  color: var(--muted-foreground);
+  font-size: 0.9rem;
+}
+
+.history-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.history-open {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  text-align: left;
+  color: var(--foreground);
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.history-q {
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.history-meta {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--muted-foreground);
+}
+
+.history-del {
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.history-del:hover {
+  color: var(--destructive);
+  background: var(--accent);
+}
