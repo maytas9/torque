@@ -343,13 +343,22 @@ loadHistory();
   });
 })();
 
-// === Interactive Excerpt Modal Handler ===
+// === Interactive Excerpt Modal Handler (Robust Fallback) ===
 document.addEventListener("click", async (e) => {
   const sourceEl = e.target.closest(".source-item");
   if (!sourceEl) return;
-  const doc = sourceEl.dataset.doc;
-  const page = sourceEl.dataset.page || "1";
-  if (!doc) return;
+  
+  // Extract doc and page from dataset or fallback to parsing the source text/title
+  let doc = sourceEl.dataset.doc;
+  let page = sourceEl.dataset.page || "1";
+  
+  if (!doc) {
+    const text = sourceEl.textContent || "";
+    // Guess doc filename based on text content
+    if (text.includes("Mines Act")) doc = "Mines Act 1952.pdf";
+    else if (text.includes("Regulations")) doc = "Coal Mines Regulations 2017.pdf";
+    else doc = text.split("·")[0].trim() + ".pdf";
+  }
 
   const modal = document.getElementById("excerpt-modal");
   const backdrop = document.getElementById("excerpt-backdrop");
