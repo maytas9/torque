@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Torque | Indian Mining Laws</title>
+  <title>Torque — Indian Mining Laws Assistant</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Montserrat:wght@500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Montserrat:wght@500;600;700&display=swap" rel="stylesheet" />
   <script>
     (function () {
       const saved = localStorage.getItem("torque-theme");
@@ -16,69 +16,153 @@
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
-  <div class="backdrop" aria-hidden="true"></div>
+  <div class="page-wrapper">
+    <!-- Official ChaiUI Backdrop -->
+    <img
+      data-chai-backdrop=""
+      src="/static/background.svg"
+      alt=""
+      aria-hidden="true"
+      fetchpriority="high"
+      decoding="async"
+      class="chai-backdrop"
+    />
 
-  <div class="shell">
-    <header class="topbar">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <span class="brand-name">Torque</span>
-        <span class="brand-sep">/</span>
-        <span class="brand-sub">Indian mining laws</span>
-      </div>
+    <!-- Official ChaiUI Sticky Navbar -->
+    <header id="navbar" class="navbar">
+      <div class="nav-inner">
+        <a href="/" class="brand" id="brand-home">
+          <span class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none">
+              <path d="M12 2L20.66 7V17L12 22L3.34 17V7L12 2Z" stroke="currentColor" stroke-width="2" />
+              <circle cx="12" cy="12" r="3" fill="currentColor" />
+            </svg>
+          </span>
+          <span class="brand-title">Torque</span>
+        </a>
 
-      <div class="topbar-actions">
-        <span class="team-note">Team LearnLoop, RNSIT</span>
-        <button id="new-chat-btn" type="button" class="btn-ghost">New chat</button>
-        <button id="theme-toggle" type="button" class="icon-btn" aria-label="Toggle theme" title="Toggle theme">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
-            <circle cx="12" cy="12" r="9"></circle>
-            <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"></path>
-          </svg>
-        </button>
+        <div class="nav-actions">
+          <span class="nav-meta">RNSIT · Team LearnLoop</span>
+          <button id="new-chat-btn" type="button" class="btn btn-outline btn-sm">New chat</button>
+          <button id="theme-toggle" type="button" class="btn btn-ghost btn-icon" aria-label="Toggle theme" title="Toggle dark/light theme">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"></path>
+            </svg>
+          </button>
+        </div>
       </div>
     </header>
 
-    <main id="chat-area" class="chat-area">
-      <section id="welcome" class="welcome">
-        <h1>Ask about Indian mining laws</h1>
-        <p class="welcome-copy">
-          Plain-English answers grounded in <span class="highlight">official Indian mining statutes and rules</span>, with exact law versions and page citations.
-        </p>
+    <main class="container">
+      <!-- Hero Header (compact once chatting starts) -->
+      <section id="hero" class="hero">
+        <span class="animated-badge">
+          <span class="badge-glint" aria-hidden="true"></span>
+          <span class="badge-inner">
+            <span class="live-dot" aria-hidden="true"></span>
+            14 Official Indian Mining Laws Indexed
+          </span>
+        </span>
 
-        <div class="starters">
-          <button type="button" class="starter-chip" data-q="What is the minimum age to work in a mine?">
-            Minimum age to work in a mine
-          </button>
-          <button type="button" class="starter-chip" data-q="What are the daily and weekly working hour limits in a mine?">
-            Working hours above and below ground
-          </button>
-          <button type="button" class="starter-chip" data-q="Who must provide a creche in a mine?">
-            Creche rules in a mine
-          </button>
-          <button type="button" class="starter-chip" data-q="How and when must a mining accident be reported?">
-            Reporting a mining accident
-          </button>
-        </div>
+        <h1 class="hero-title">
+          Clear answers on Indian mining law, grounded in official text.
+        </h1>
+
+        <p class="hero-subtitle">
+          Ask in plain English and get concise guidance with
+          <span class="highlight">Exact Law Versions &amp; Page Citations</span>
+          from the Mines Act, Regulations, and the OSH Code 2020.
+        </p>
       </section>
 
-      <section id="messages" class="messages" aria-live="polite"></section>
+      <!-- Main Ask Composer Card -->
+      <section class="composer-section">
+        <form id="ask-form" class="card-chai composer-card">
+          <textarea
+            id="question-input"
+            rows="2"
+            placeholder="Ask a question (e.g. What are the daily working hour limits above and below ground?)"
+            aria-label="Ask a question about Indian mining laws"
+            required
+          ></textarea>
+          <div class="composer-footer">
+            <span class="composer-hint">Press <kbd>Enter</kbd> to ask · <kbd>Shift+Enter</kbd> for new line</span>
+            <div class="composer-btns">
+              <button id="clear-btn" type="button" class="btn btn-outline btn-sm" hidden>Clear</button>
+              <button id="send-btn" type="submit" class="btn btn-solid btn-md">
+                <span>Ask Torque</span>
+                <svg class="btn-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M7 7h10v10"></path>
+                  <path d="M7 17 17 7"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- Live Conversation Thread -->
+      <section id="chat-thread" class="chat-thread" aria-live="polite" hidden></section>
+
+      <!-- Starter Question Cards + Stat Strip (shown before first question) -->
+      <section id="landing-blocks" class="landing-blocks">
+        <div class="section-head">
+          <h2>Try a common question</h2>
+          <p>Click any card to query the database immediately.</p>
+        </div>
+
+        <div class="card-grid">
+          <button type="button" class="card-chai starter-card" data-q="What is the minimum age to work in a mine?">
+            <span class="card-tag">Employment</span>
+            <h3 class="card-title">Minimum age to work in a mine</h3>
+            <p class="card-text">Age limits for workers, apprentices, trainees, supervisors, and mine managers.</p>
+          </button>
+
+          <button type="button" class="card-chai starter-card" data-q="What are the daily and weekly working hour limits in a mine?">
+            <span class="card-tag">Hours &amp; Overtime</span>
+            <h3 class="card-title">Working hours above &amp; below ground</h3>
+            <p class="card-text">Daily caps, weekly limits, spread-over rules, and overtime restrictions.</p>
+          </button>
+
+          <button type="button" class="card-chai starter-card" data-q="Who must provide a creche in a mine?">
+            <span class="card-tag">Welfare</span>
+            <h3 class="card-title">Creche rules in a mine</h3>
+            <p class="card-text">Duties of the owner or agent, joint creches, exemptions, and staffing rules.</p>
+          </button>
+
+          <button type="button" class="card-chai starter-card" data-q="How and when must a mining accident be reported?">
+            <span class="card-tag">Safety</span>
+            <h3 class="card-title">Reporting a mining accident</h3>
+            <p class="card-text">Immediate notice requirements, authorities to inform, and follow-up reports.</p>
+          </button>
+        </div>
+
+        <!-- ChaiUI Stat Strip -->
+        <div class="card-chai stat-strip">
+          <div class="stat-item">
+            <span class="stat-value">14</span>
+            <span class="stat-label">Acts, Rules &amp; Regulations</span>
+          </div>
+          <div class="stat-divider" aria-hidden="true"></div>
+          <div class="stat-item">
+            <span class="stat-value">4,706</span>
+            <span class="stat-label">Indexed Legal Excerpts</span>
+          </div>
+          <div class="stat-divider" aria-hidden="true"></div>
+          <div class="stat-item">
+            <span class="stat-value">1952 – 2026</span>
+            <span class="stat-label">Mines Act to OSH&amp;WC Rules</span>
+          </div>
+        </div>
+      </section>
     </main>
 
-    <footer class="composer-wrap">
-      <form id="ask-form" class="composer">
-        <textarea
-          id="question-input"
-          rows="1"
-          placeholder="Ask a question about Indian mining laws..."
-          aria-label="Ask a question"
-          required
-        ></textarea>
-        <button id="send-btn" type="submit" class="btn-asym">Ask</button>
-      </form>
-      <p class="disclaimer">
-        Answers come only from indexed mining law documents. General information, not legal advice.
-      </p>
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span>Torque · Built by Team LearnLoop, RNS Institute of Technology</span>
+        <span>General information from indexed statutes, not legal advice.</span>
+      </div>
     </footer>
   </div>
 
