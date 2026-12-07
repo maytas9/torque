@@ -107,8 +107,30 @@ def _fts_query(question):
     return " OR ".join(dict.fromkeys(clauses))
 
 
+INFORMAL_SYNONYMS = {
+    "accident": "accident notice inquiry investigation dangerous occurrence",
+    "penalty": "penalties offence punishment fine",
+    "fine": "penalties fine punishment",
+    "leave": "leave wages annual leave with wages",
+    "overtime": "overtime wages extra hours",
+    "safety": "safety committee officers duties",
+    "creche": "creche facilities children",
+    "training": "vocational training center",
+    "mines act": "Mines Act 1952",
+    "mcdr": "Metallic and Industrial Minerals Conservation and Development Rules",
+}
+
+def normalize_query(question):
+    q_lower = question.lower()
+    expanded_terms = [question]
+    for slang, formal in INFORMAL_SYNONYMS.items():
+        if slang in q_lower:
+            expanded_terms.append(formal)
+    return " ".join(expanded_terms)
+
+
 def retrieve(question, k_general=6, k_mining=14, per_doc=4, keep=10):
-    q = _fts_query(question)
+    q = _fts_query(normalize_query(question))
     if not q or not DB_PATH.exists():
         return []
 
