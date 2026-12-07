@@ -27,7 +27,7 @@ Rules:
 - End with one line: This is general information, not legal advice."""
 
 
-def retrieve(question, k_general=4, k_mining=7):
+def retrieve(question, k_general=6, k_mining=14, per_doc=4, keep=10):
     emb = embedder.encode([question], normalize_embeddings=True).tolist()
     found = {}
     for where, k in ((None, k_general), ({"doc": {"$in": CORE}}, k_mining)):
@@ -38,7 +38,16 @@ def retrieve(question, k_general=4, k_mining=7):
         for id_, d, m, dist in zip(r["ids"][0], r["documents"][0], r["metadatas"][0], r["distances"][0]):
             if id_ not in found or dist < found[id_][2]:
                 found[id_] = (d, m, dist)
-    return sorted(found.values(), key=lambda h: h[2])
+    picked, count = [], {}
+    for h in sorted(found.values(), key=lambda h: h[2]):
+        doc = h[1]["doc"]
+        if count.get(doc, 0) >= per_doc:
+            continue
+        count[doc] = count.get(doc, 0) + 1
+        picked.append(h)
+        if len(picked) == keep:
+            break
+    return picked
 
 
 def ask_gemini(prompt):
@@ -63,7 +72,7 @@ def cited_numbers(text, n):
 def answer(question):
     hits = retrieve(question)
     if hits[0][2] > 0.65:
-        return "I couldn't find that in the mining laws I have.", []
+        return "I couldn't find that in the mining laws I have.", [], hits
     excerpts = "\n\n".join(
         f"[{i + 1}] {m['title']}, page {m['page_start']}:\n{d}"
         for i, (d, m, _) in enumerate(hits)
@@ -71,13 +80,13 @@ def answer(question):
     prompt = f"{INSTRUCTIONS}\n\nEXCERPTS:\n{excerpts}\n\nQUESTION: {question}\n\nANSWER:"
     text = ask_gemini(prompt)
     used = cited_numbers(text, len(hits))
-    sources = [(i, hits[i - 1][1], hits[i - 1][2]) for i in (used or range(1, len(hits) + 1))]
-    return text, sources
+    sources = [(i, hits[i - 1][1], hits[i - 1][2]) for i in used]
+    return text, sources, hits
 
 
 if __name__ == "__main__":
     for q in sys.argv[1:]:
-        text, sources = answer(q)
+        text, sources, hits = answer(q)
         print("\n" + "=" * 70)
         print("Q:", q)
         print(text)
@@ -85,3 +94,7 @@ if __name__ == "__main__":
             print("\nSources used:")
             for i, m, dist in sources:
                 print(f"  [{i}] {m['title']}, page {m['page_start']}  (distance {dist:.2f})")
+        elif hits:
+            print("\nNo excerpt was cited. Closest passages searched:")
+            for d, m, dist in hits[:3]:
+                print(f"  {m['title']}, page {m['page_start']}  (distance {dist:.2f})")
