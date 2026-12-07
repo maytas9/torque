@@ -91,9 +91,10 @@ def list_laws():
         conn = sqlite3.connect(fts_path)
         try:
             rows = conn.execute(
-                "SELECT doc, MIN(title), MIN(version) FROM mining_laws GROUP BY doc ORDER BY doc"
+                "SELECT doc, MIN(title), MIN(version), ROUND(SUM(LENGTH(text)) / 1024.0, 1) "
+                "FROM mining_laws GROUP BY doc ORDER BY doc"
             ).fetchall()
-            for doc, title, version in rows:
+            for doc, title, version, text_kb in rows:
                 if doc not in laws_by_doc:
                     custom = meta.get(doc, {})
                     laws_by_doc[doc] = {
@@ -101,7 +102,7 @@ def list_laws():
                         "filename": f"{doc}.pdf",
                         "title": custom.get("title") or title or DEFAULT_TITLES.get(doc, doc.replace("_", " ").title()),
                         "version": custom.get("version") or version or DEFAULT_VERSIONS.get(doc, "Indexed"),
-                        "size_kb": 0.0,
+                        "size_kb": float(text_kb or 0.0),
                     }
         finally:
             conn.close()
