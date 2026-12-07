@@ -2742,7 +2742,7 @@ Signature of the supplier/ Owner / Consumer
 Name ______________________
 Designation _________________
 File No. ____________________
-To: Office of Electrical Inspector for ………………...
+To: Office of Electrical Inspector for .....................
 * Not applicable to isolated wall tubes or to brackets, electroliers, switches, ceiling fans and such other fittings
 (other than portable hand lamps and transportable apparatus) unless provided with earth terminal.
 
@@ -2936,7 +2936,7 @@ Signature of the supplier/ Owner / Consumer
 Name ______________________
 Designation _________________
 File No. ____________________
-To: Office of Electrical Inspector for ………………...
+To: Office of Electrical Inspector for .....................
 FORM III
 (See Regulation 32 and 45)
 (Installations of voltage exceeding 650 V)
@@ -3446,7 +3446,7 @@ earthing of the panel
 (iii) Location and No. of earth electrode ____Nos
 (iv) Values of Earth resistance of each
 earth electrode and Grid
-(v) Earth mat resistance _____Ω
+(v) Earth mat resistance _____Ω
 9. Potential
 Transformer
 (i) Ratio test OK/not OK
@@ -3501,7 +3501,7 @@ Signature of the supplier/ Owner / Consumer
 Name ______________________
 Designation _________________
 File No. ____________________
-To: Office of Electrical Inspector for ………………...
+To: Office of Electrical Inspector for .....................
 (For Self-certification by supplier /owner /consumer)
 CERTIFICATE
 [Under Regulation (32) and (45) of CEA (Measures relating to Safety & Electricity Supply) Regulation, 2023]
@@ -3515,7 +3515,7 @@ Encl: Test reports
 Self-certifying supplier / owner / consumer Chartered Electrical Safety Engineer
 Name ______________________ Name ______________________
 File No. ____________________
-To: Office of Electrical Inspector for ………………...
+To: Office of Electrical Inspector for .....................
 Forms of Inspection Report
 [See sub-regulation (3) of regulation (32)]
 FORM IV
@@ -3853,7 +3853,7 @@ Signature of the Inspecting Officer
 Name ______________________
 Designation _________________
 File No. ____________________
-Copy forwarded to Electrical Inspector for ………………....
+Copy forwarded to Electrical Inspector for ......................
 
 === PAGE 71 ===
 170 THE GAZETTE OF INDIA : EXTRAORDINARY [PART III—SEC.4]

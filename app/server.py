@@ -21,6 +21,7 @@ def ask():
         {
             "index": i,
             "title": m["title"],
+            "version": m.get("version", ""),
             "page": m["page_start"],
         }
         for i, m, _ in sources

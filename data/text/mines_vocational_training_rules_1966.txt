@@ -290,7 +290,7 @@ Ist Day (Surface)
 Talk: Organisation, time keeping, the need for discipline and punctuality, other matters of
 general interest.
 Training in First aid:
-Visit: Attendance room, Pit head bath, Canteen, Rest shelter, Crèche.
+Visit: Attendance room, Pit head bath, Canteen, Rest shelter, Creche.
 2nd day (surface)
 Talk: Tramways and siding, Haulage rooms, Winding rooms, Boilers, Electrical Gears. Workshop.
 3rd Day (Surface)
@@ -532,21 +532,21 @@ FORM- A
 {See Rule 28 (1)}
 Certificate of Training for employment in a mine on surface and in opencast working/belowground
 in non-gassy mine.
-I, hereby certify that Shri/Shrimati …S/o/D/o/W/o… Village … Thana (police Station)… P.O.
-…District…State… has between **… duly undergone the training required under Chapter III of
+I, hereby certify that Shri/Shrimati ...S/o/D/o/W/o... Village ... Thana (police Station)... P.O.
+...District...State... has between **... duly undergone the training required under Chapter III of
 the Mines Vocational Training Rules, 1966, for employment in a mine on surface and in opencast
 workings*/ and belowground in non-gassy/and gassy mines.
 Space for affixing the
 Photograph of the
 Person trained.
-Signed…
-Date Training Officer…
+Signed...
+Date Training Officer...
 Mine/Training Centre
 (Specify below whether non-gassy mine)
 Signature of left hand thumb impression
-of the person trained …
+of the person trained ...
 Counter signature of
-Date… The Agent or Manager…
+Date... The Agent or Manager...
 *Delete whichever is not applicable.
 ** Insert dates between which the training was undergone.
 
@@ -554,20 +554,20 @@ Date… The Agent or Manager…
 FORM- B
 {See Rule 28 (1)}
 Certificate of refresher Training */Training of special categories of workmen.
-I, hereby certify that Shri/Shrimati …S/o/D/o/W/o…Village…Thana(Police Station)…
-P.O…District…State…has between …duly undergone the refresher **/ special training required
-under Chapter IV*/ Chapter V of the Mines Vocational Training, 1966, for …***
+I, hereby certify that Shri/Shrimati ...S/o/D/o/W/o...Village...Thana(Police Station)...
+P.O...District...State...has between ...duly undergone the refresher **/ special training required
+under Chapter IV*/ Chapter V of the Mines Vocational Training, 1966, for ...***
 Space for affixing the
 Photograph of the person
 Trained
-Date… Signed…
+Date... Signed...
 Training Officer
-…Mine/Training Center.
+...Mine/Training Center.
 (Specify below whether non-gassy or Gassy mine)
 Signature of left hand thumb
-impression of the person trained…
+impression of the person trained...
 Counter Signature of
-Date the Agent or Manager …
+Date the Agent or Manager ...
 *Delete whichever is not applicable.
 ** Insert dates between which the training was undergone.
 *** Specify here the refresher special training undergone.
@@ -577,7 +577,7 @@ SCHEDULE XII
 FORM I
 1.0 Name of Center Code No. of the center
 2.0 State & District in which it is situated. Notice of program of training during quarter
-ending …199
+ending ...199
 3.0 Name of mines catered
 4.0 Approximate no of students in each batch
 Batch
@@ -598,12 +598,12 @@ Signature of Training officer/ Inspector
 2. category of workers- Name in Block letters
 3. Type of Course- Use B for basic, S for
 special, R for refresher
-Date…
+Date...
 
 === PAGE 19 ===
 SCHEDULE - XII
 FORM- 2
-Notice of Training program for … Batch.
+Notice of Training program for ... Batch.
 Category of workers:
 Type of course:
 Schedule:
@@ -614,14 +614,14 @@ Name of Mine Name and surname of
 trainee
 Designation
 Signature of the Training Officer,
-Dated…
+Dated...
 
 === PAGE 20 ===
 SCHEDULE - XII
 FORM- 3
-Category of Workers. Name of Center …
-Type of Course … Location …
-Batch Number … Program Training Week during Ending …
+Category of Workers. Name of Center ...
+Type of Course ... Location ...
+Batch Number ... Program Training Week during Ending ...
 Particulars
 of session
 (Special
@@ -649,16 +649,16 @@ Third Day
 Fourth Day
 Fifth Day
 Sixth Day
-Signature of Training Officer…
-Name in Block Letters…
-Date…
+Signature of Training Officer...
+Name in Block Letters...
+Date...
 
 === PAGE 21 ===
 SCHEDULE - XII
 FORM- 4
-Name of the Center… Code No. of the Center.
-Address … Index No…
-Owner…
+Name of the Center... Code No. of the Center.
+Address ... Index No...
+Owner...
 INDEX FOLDER
 1.Name of the Trainee (in block letters 7. Photograph of the Trainee
 2. Father's name:
@@ -676,9 +676,9 @@ of the trainee.
 SCHEDULE - XII
 FORM- 5
 1.Category of Workers:
-2.Course: Register of Trainees attended V.T.Centre during…
-3.Batch No. … …………………………………. Training Center
-4.Duration of course … to……..
+2.Course: Register of Trainees attended V.T.Centre during...
+3.Batch No. ... ........................................ Training Center
+4.Duration of course ... to........
 Serial
 No.
 Name of
@@ -690,7 +690,7 @@ Designation Index
 Number
 Talk
 Session..
-Date…
+Date...
 Total
 attendance
 Passed
@@ -719,14 +719,14 @@ Date of issue
 of certificate.
 Signature of Training Officer,
 Name in Block letters:
-Date…
+Date...
 
 === PAGE 24 ===
 SCHEDULE XII
 FORM - 7
-1. Name of Center… Code No. of Center.
+1. Name of Center... Code No. of Center.
 2. State/District in which it is situated
-3. Names of Mines catered … Progress Chart of the Training Center for Quarter Ending,,,,,
+3. Names of Mines catered ... Progress Chart of the Training Center for Quarter Ending,,,,,
 Date Number of Trainees.Sl.No Catego
 worker
 Type
@@ -761,12 +761,12 @@ Form - 8
 Notice of Opening/closing/Re-opening/Change of Name of Training Center (See Rule 18)
 To
 The Chief Inspector of Mines, Dhanbad.
-The Regional Inspector of Mines, No.…………. Region…
-P.O… Dist….
+The Regional Inspector of Mines, No.............. Region...
+P.O... Dist....
 Date.
 Sir,
-I have to furnish the following particulars of … (specify Opening/Closing/Re-opening/Change
-of name etc.) of … Training Center.
+I have to furnish the following particulars of ... (specify Opening/Closing/Re-opening/Change
+of name etc.) of ... Training Center.
 I.Particulars of the Training Center
 (a) Name of the Center:
 (b) Location:
@@ -785,8 +785,8 @@ III. In case of change of Name of Training Center:
 IV. In case of closure:
 (a) Period of closing.
 (b) Reason of closure:
-Date ……………………………… .Signature………………..
-Place……………….. Name in Block Letter …….
+Date .................................... .Signature....................
+Place.................... Name in Block Letter .......
 *These relate to the Designation: Owner/Agent/Manager
 Particulars of the mine Power of Attorney holder.
 Where the center is situated.
@@ -796,10 +796,10 @@ SCHEDULE XII
 FORM- 9
 To
 The Chief Inspector of Mines, Dhanbad.
-The Regional Inspector of Mines, No…Region...
-P.O… Dist…
+The Regional Inspector of Mines, No...Region...
+P.O... Dist...
 Sir,
-I have to furnish the following particulars of …
+I have to furnish the following particulars of ...
 (Specify appointment/termination) of Training Officer/Inspector in respect of the following
 Center.
 1. Particulars of the Training Center.
@@ -812,16 +812,16 @@ Center.
 (g) Name and address of the owner and Agent of the mine in which the center is situated.
 II. Appointment of Training Officer Instructor.
 A. (a) Name of person appointed;
-(b) Designation: Date of joining…
+(b) Designation: Date of joining...
 (c) Qualifications:
 (ii) Name of Certificate and No.
 (iii) Experience:
 (d) Full-time/part time
-(e) Signature of person appointed….
+(e) Signature of person appointed....
 B. Termination of appointment of Officials.
-(a) Name….
-(b) Designation…
-(c) Date of termination …
+(a) Name....
+(b) Designation...
+(c) Date of termination ...
 *Strike out item not applicable Signature
 Name in Block letters
 Designation: Owner/Agent/manager
@@ -832,23 +832,23 @@ to the mine where the center is situated.)
 === PAGE 27 ===
 SCHEDULE -- XII
 FORM - A
-Number…
-This is to certify that Sri/Srimati …
-S/O, D/O,W/O… of Village… Thana… Post Office…
-District… State… Employed in … mines…
-Having successfully undergone the training under Schedule Number… For above
+Number...
+This is to certify that Sri/Srimati ...
+S/O, D/O,W/O... of Village... Thana... Post Office...
+District... State... Employed in ... mines...
+Having successfully undergone the training under Schedule Number... For above
 ground/opencast working/Metalliferous Mines/belowground in coal mine having seams of
-……… degree of gassiness/belowground in Matalliferous mine notified by the Chief
-Inspector of Mines is awarded this CERTIFICATE. Class of worker…
+......... degree of gassiness/belowground in Matalliferous mine notified by the Chief
+Inspector of Mines is awarded this CERTIFICATE. Class of worker...
 Type of Course Basic/ Refresher Special SIGNATURE OF TRAINING OFFICER
 (Name in Block letters with date)
 Training Center...
 Date of Commencement Of Course Registration No.of the Training center.
-Index Card Number …
-Countersigned by …….
+Index Card Number ...
+Countersigned by .......
 Space for Affixing photograph
-Agent/ Manager…
-… Mine
+Agent/ Manager...
+... Mine
 *Delete whichever is not applicable
 .**State degree of gassiness of the mine.
 *** State nature of job.
@@ -1640,10 +1640,10 @@ The General Manager,
 Dear Sir,
 Under reference to your appointment offer No.------------- dated ----------- I hereby solemnly declare
 that I shall abide by the terms and conditions stated therein. I am joining on the
-forenoon/afternoon of dated… At … Colliery as … Apprentice. Three copies of filled in Bio-
-date from a duty verified by the Manager … Colliery/Project are being sent to you for reference to
+forenoon/afternoon of dated... At ... Colliery as ... Apprentice. Three copies of filled in Bio-
+date from a duty verified by the Manager ... Colliery/Project are being sent to you for reference to
 my service file.
-Date … Signature of the Apprentice.
+Date ... Signature of the Apprentice.
 1. Personnel Manager------------- Area/Project.
 2. Agent/ Manager --------------------Colliery/ Project.
 3. Area Safety-cum- Training Officer----------------------- Area.
@@ -1680,7 +1680,7 @@ Ist Day (Surface)
 Talk: Organisation time keeping, the need for discipline and punctuality, other matters of
 general interest.
 Training in first aid.
-Visit: Attendance room, pit head bath, canteen, Rest Shelter Crèche.
+Visit: Attendance room, pit head bath, canteen, Rest Shelter Creche.
 2nd Day (surface)
 
 === PAGE 46 ===

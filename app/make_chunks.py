@@ -17,6 +17,23 @@ TITLES = {
     "factories_act_1948": "The Factories Act, 1948",
 }
 
+VERSIONS = {
+    "mines_act_1952": "As modified up to 1983",
+    "mines_rules_1955": "S.R.O. 1421 (2 Jul 1955)",
+    "mine_rescue_rules_1985": "G.S.R. 325(E) (29 Mar 1985)",
+    "mines_creche_rules_1966": "G.S.R. 516 (1 Apr 1966)",
+    "mines_vocational_training_rules_1966": "1966 Rules text",
+    "coal_mines_regulations_2017": "Gazette (27 Nov 2017)",
+    "metalliferous_mines_regulations_1961": "G.S.R. 337 (1961)",
+    "oil_mines_regulations_2017": "Gazette (2017)",
+    "mmdr_act_1957": "As on 20 Nov 2025",
+    "osh_code_2020": "Enacted 28 Sep 2020",
+    "osh_wc_central_rules_2026": "Gazette (8 May 2026)",
+    "cea_safety_regulations_2023": "Notified 8 Jun 2023",
+    "explosives_rules_2008": "G.S.R. 907(E) (29 Dec 2008)",
+    "factories_act_1948": "1948 Act text",
+}
+
 TARGET, MINIMUM = 900, 450
 SECTION = re.compile(r"^(\d+[A-Z]?\.\s+\S|CHAPTER\s)")
 
@@ -26,6 +43,7 @@ def make_chunk(name, idx, buf):
         "id": f"{name}-{idx}",
         "doc": name,
         "title": TITLES.get(name, name),
+        "version": VERSIONS.get(name, "Uploaded version"),
         "page_start": buf[0][0],
         "page_end": buf[-1][0],
         "text": "\n".join(line for _, line in buf),
@@ -65,7 +83,3 @@ with open("data/chunks.jsonl", "w", encoding="utf-8") as f:
         f.write(json.dumps(c, ensure_ascii=False) + "\n")
 
 print("\nTOTAL chunks:", len(all_chunks))
-for c in all_chunks:
-    if c["id"] in ("mines_act_1952-6", "mines_act_1952-7"):
-        print(f"\n--- {c['id']} | {c['title']} | pages {c['page_start']}-{c['page_end']} ---")
-        print(c["text"])

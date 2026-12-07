@@ -22,8 +22,13 @@ for i in range(0, len(chunks), BATCH):
         ids=[c["id"] for c in batch],
         embeddings=emb,
         documents=[c["text"] for c in batch],
-        metadatas=[{"doc": c["doc"], "title": c["title"],
-                    "page_start": c["page_start"], "page_end": c["page_end"]} for c in batch],
+        metadatas=[{
+            "doc": c["doc"],
+            "title": c["title"],
+            "version": c.get("version", ""),
+            "page_start": c["page_start"],
+            "page_end": c["page_end"],
+        } for c in batch],
     )
     print(f"{i + len(batch)}/{len(chunks)}", flush=True)
 

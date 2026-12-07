@@ -1,4 +1,4 @@
-import glob, os, re, collections
+import glob, os, re, collections, unicodedata
 import wordninja
 from pypdf import PdfReader
 
@@ -22,6 +22,7 @@ for path in sorted(glob.glob("data/*.pdf")):
         for raw in (page.extract_text() or "").split("\n"):
             strict = bool(DEVA.search(raw)) or "\ufffd" in raw
             line = DEVA.sub(" ", raw)
+            line = "".join(c for c in unicodedata.normalize("NFKD", line) if not unicodedata.combining(c))
             line = GAZ.sub("", line)
             line = " ".join(line.split())
             if line:

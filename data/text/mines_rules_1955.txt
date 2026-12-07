@@ -1061,8 +1061,8 @@ to apply to gold mines in the State of Mysore in addition to these rules.
 FORM – A
 (See Rule 48(1))
 Notice of commencement and end of work
-Name of Mine……………..
-Name of Owner……………
+Name of Mine.................
+Name of Owner...............
 It is hereby notified that persons employed at this mine shall begin and end their period of work between
 the hours set out below.
 SN Class or kind
@@ -1087,7 +1087,7 @@ shifts
 6. Date on which this n notice was first exhibited.
 Note: * The words and letters not required shall be scored out.
 Signature of Manager
-Date…………………
+Date.....................
 3[FORM – B
 (See Rules 48(3), 51, 77 and 77.A(2)]
 (1) Serial No.
@@ -1118,9 +1118,9 @@ whether in opencast working or otherwise.)
 === PAGE 27 ===
 FORM – C
 [See Rule 48(3) and 78]
-Register of persons employed below ground during the weak commencing………and ending…….19…..
-Name of Mine…….Part or Section of Mine………
-Name of Owner………..Hours of Shift Begins AM/PM
+Register of persons employed below ground during the weak commencing.........and ending.......19.....
+Name of Mine.......Part or Section of Mine.........
+Name of Owner...........Hours of Shift Begins AM/PM
 Ends AM/PM
 SN Name and
 surname
@@ -1164,9 +1164,9 @@ Total no. of absentees.
 === PAGE 28 ===
 FORM – D
 [See Rule 48(3) and 78]
-Register of persons employed 1[above ground] opencast working during the week commencing………and ending…….19…..
-Name of Mine…….Part or Section of Mine………
-Name of Owner………..Hours of Shift Begins AM/PM
+Register of persons employed 1[above ground] opencast working during the week commencing.........and ending.......19.....
+Name of Mine.......Part or Section of Mine.........
+Name of Owner...........Hours of Shift Begins AM/PM
 Ends AM/PM
 SN Name and
 surname
@@ -1211,9 +1211,9 @@ Total no. of absentees.
 === PAGE 29 ===
 FORM – E
 [See Rule 48(3) and 78]
-Register of persons employed above ground 1[otherwise than in opencast working] during the week commencing------ and ending …. 19
-Name of Mine…….Part or Section of Mine………
-Name of Owner………..Hours of Shift Begins AM/PM
+Register of persons employed above ground 1[otherwise than in opencast working] during the week commencing------ and ending .... 19
+Name of Mine.......Part or Section of Mine.........
+Name of Owner...........Hours of Shift Begins AM/PM
 Ends AM/PM
 SN Name and
 surname
@@ -1256,9 +1256,9 @@ Total no. of absentees.
 FORM F
 [See Rule 49(4)]
 Register of Compensatory Days of Rest.
-Name of Mine…………………
-Name of Owner……………….
-Year…………………………..
+Name of Mine.....................
+Name of Owner...................
+Year................................
 Dates on which weekly days of rest have not been
 allowed
 Dates on which compensatory days of rest have
@@ -1301,13 +1301,13 @@ December
 Remarks
 
 === PAGE 31 ===
-Name of Mine………….
-Owner………………….
+Name of Mine.............
+Owner......................
 FORM – G
 (See Rules 53)
-Name of Mine………………..
-Name of Owner…………….
-Register of Leave Account during the Calendar Year…………..
+Name of Mine....................
+Name of Owner................
+Register of Leave Account during the Calendar Year..............
 Actual Number of days worked during the year Leave period due in ensuring
 year
 SN Name &
@@ -1346,9 +1346,9 @@ S
 === PAGE 32 ===
 FORM – H
 (See Rule 53)
-Register of Leave Account during the Calendar Year……………..
-Name of Mine…………………………
-Name of Owner………………………
+Register of Leave Account during the Calendar Year.................
+Name of Mine..............................
+Name of Owner...........................
 Leave Instalment Leave Instalment Leave Instalment Arrears of
 Leave
 SN Name
@@ -1448,9 +1448,9 @@ Note : The date of payment of arrears of leave wages shall be entered in the Rem
 1[FORM – I
 (See Rules 59)
 Register of Overtime Wages
-Name of Mine……………………
-Name of Owner…………………
-Month …………………..
+Name of Mine........................
+Name of Owner.....................
+Month .......................
 Week ending Week ending Week endingS
 N
 Name
@@ -1646,10 +1646,10 @@ S
 1[FORM – J]
 2[See Rule 76 (1)
 * (Return of Reportable accident)
-Name of Mine………………….
-State………District……………
-Owner………………………….
-Mineral worked………………(Quarter ending)
+Name of Mine......................
+State.........District...............
+Owner...............................
+Mineral worked..................(Quarter ending)
 1[Return of reportable accident]
 No.
 Date of
@@ -1786,10 +1786,10 @@ Classification of accidents by cause (Column 6)
 FORM – K
 1[See Rule 76 (2)]
 Return of Minor Accidents
-Name of Mine……………..
-State………….District…………
-Owner……………………….
-Mineral worked…………(Quarter ending on…)
+Name of Mine.................
+State.............District............
+Owner............................
+Mineral worked............(Quarter ending on...)
 No.
 Date of
 entry
@@ -1874,25 +1874,25 @@ Signature
 Designation: Owner/agent/manager
 Mine :
 Owner :
-Dated ………………………….
+Dated ...............................
 * Inserted vide Notification No. GSR 1786, dated 30.9.1970
 2{FORM M}
 (See rule 29D (1)}
 Notice of initial/ periodical medical examination under rule 29B
-No………….. Date………………….
-Sri/Srimati………………. Nature of employment**……………… Serial number from B Register**
-son/daughter or/wife* of …………. Is hereby notified that he/she* should present himself/herself* for
-an initial/periodical* medical examination, under rule 29B of the Mines Ru les 1955, before…..(give
-name of the examining authority) at ……..(give exact description of place) on *** ………… (give
-date) at …….. (give time).
-Shri/Shrimati*…………. May note that if he/she* fails, without reasonable cause, to submit
+No.............. Date......................
+Sri/Srimati................... Nature of employment**.................. Serial number from B Register**
+son/daughter or/wife* of ............. Is hereby notified that he/she* should present himself/herself* for
+an initial/periodical* medical examination, under rule 29B of the Mines Ru les 1955, before.....(give
+name of the examining authority) at ........(give exact description of place) on *** ............ (give
+date) at ........ (give time).
+Shri/Shrimati*............. May note that if he/she* fails, without reasonable cause, to submit
 himself/herself* for the medical examination aforesaid he/she shall not be eligible for
-appointment/continuance in employment to the mine from………………
-Shri/Shrimati*……………. May further note that he/she* should bring with him/her* three unattested
+appointment/continuance in employment to the mine from..................
+Shri/Shrimati*................ May further note that he/she* should bring with him/her* three unattested
 photographs of himself/herself* and the previous medical certificates in Form O, if any, issued to
 him/her* under rule 29 F.
 Signature of manager
-…………………mine
+.....................mine
 *Delete whatever is not applicable
 ** Necessary only in case of a person already employed in the mine.
 *** In respect of the initial medical examination of a person already employed in a mine and in respect
@@ -1908,16 +1908,16 @@ periodical medical examination, the copy of medical certificate in Form O shall 
 1{FORM – N}
 {See rule 29D (S)}
 Second and final notice of initial/periodical medical examination under rule 29 B
-No……… Date………….
-Shri/Shrimati*…………… Nature of employment………… Serial number from Form B
-Register……… Son/daughter/wife of ………. Failed to present himself/herself* for an
-initial/periodical* medical examination on…… in respect of which he/she/had been given a notice on
+No......... Date.............
+Shri/Shrimati*............... Nature of employment............ Serial number from Form B
+Register......... Son/daughter/wife of .......... Failed to present himself/herself* for an
+initial/periodical* medical examination on...... in respect of which he/she/had been given a notice on
 He/She* is hereby again notified that he/she* should present himself/herself* for an
-initial/periodical* medical examination, under rule 29B of the Mines Rules, 1955, before……….(give
-name of the examining authority) at ……(give date)** ……..at……….(give time)
-Shri/Shrimati*…………, may note that if he/she* fails to submit himself/herself* for the medical
-examination aforesaid, he/she* shall not be employed/retained in employment in the mine from………
-Shri/Shrimati*………….., may further note that he/she* should bring with him/her* three
+initial/periodical* medical examination, under rule 29B of the Mines Rules, 1955, before..........(give
+name of the examining authority) at ......(give date)** ........at..........(give time)
+Shri/Shrimati*............, may note that if he/she* fails to submit himself/herself* for the medical
+examination aforesaid, he/she* shall not be employed/retained in employment in the mine from.........
+Shri/Shrimati*.............., may further note that he/she* should bring with him/her* three
 unmounted photographs of himself/herself* and he previous medical certificate in Form O, if any,
 issued to him/her* under rule 29F.
 Signature of Manager
@@ -1931,19 +1931,19 @@ of every periodical medical examination, the second notice is to be given at les
 (See rule 29F (2) and 29L)
 Report of medical examination under rule 29B
 (To be issued in triplicate)**
-Certificate No…………..
-Certified that Shri/Shrimati* employed as ………. In ………mine, Form B No. has been
-examined for an initial/periodical medical examination. He/she* appears to be………… years of age. The
+Certificate No..............
+Certified that Shri/Shrimati* employed as .......... In .........mine, Form B No. has been
+examined for an initial/periodical medical examination. He/she* appears to be............ years of age. The
 findings of the examining authority are given in the attached sheet. It is considered that
-Shri/Shrimati*…………..
+Shri/Shrimati*..............
 (a)* is medically fit for any employment in mines.
-(b)* is suffering from…………. and is medically unfit for
+(b)* is suffering from............. and is medically unfit for
 (b) any employment in mine; or
 (c) any employment below ground; or
-(d) any employment or work……….
-©* is suffering from………… is should get this disability* cured/controlled and should be again examined
-within a period of ………..months. He/She will appear for re -examination with the result of test
-of………… and the opinion of …………Specialist from………… He/She may be permitted/not*
+(d) any employment or work..........
+©* is suffering from............ is should get this disability* cured/controlled and should be again examined
+within a period of ...........months. He/She will appear for re -examination with the result of test
+of............ and the opinion of ............Specialist from............ He/She may be permitted/not*
 permitted to carry on his duties during this period.
 Space for affixing Passport
 Size Photograph of the
@@ -1957,16 +1957,16 @@ be retained by the examining authority,
 Report of the examining authority
 (to be filled in for every medical examination whether initial or periodical or re -examination or after
 cure/control of disability).
-Annexure to Certificate No…………as result of medical examination on …….
-Identification Mark……………..
+Annexure to Certificate No............as result of medical examination on .......
+Identification Mark.................
 Left thumb impression of
 The candidate
 1. General development- Good/Fair/Poor
-2.Height…………Cms.
-3.Weight…………kg.
+2.Height............Cms.
+3.Weight............kg.
 4Eyes :
 (i)Visual acuity-Distant vision (with or without glasses).
-Right eye……..Left eye…………..
+Right eye........Left eye..............
 (ii) any organic disease of eyes
 (iii)night blindness
 (iv)Colour blindness
@@ -1975,12 +1975,12 @@ Right eye……..Left eye…………..
 1. Inserted vide notification No.GSR 656 dated 5.6.1980
 
 === PAGE 41 ===
-(f) Hearing : right ear………….Left ear ……………..
+(f) Hearing : right ear.............Left ear .................
 (g) Any organic diseases.
 6.Respiratory system.
 Chest measurement :
-(i)after full inspiration …………cms.
-(ii)After full expiration…………..cms.
+(i)after full inspiration ............cms.
+(ii)After full expiration..............cms.
 7. Circulatory system:
 Blood Pressure
 9. Nervous system:
@@ -2110,21 +2110,21 @@ institution/hospital.
 (FORM – Q)
 (See rule 29J(2) 9 (a))
 Notice of medical re-examination by Appellate Medical Board
-No……….. Date………………..
-SHRI/Shrimati*………..Nature of employment……………serial number from Form B Register…………
-son/daughter/wife* of ………….., who has appealed for a re-examination against the findings of a medical
+No........... Date....................
+SHRI/Shrimati*...........Nature of employment...............serial number from Form B Register............
+son/daughter/wife* of .............., who has appealed for a re-examination against the findings of a medical
 examination under rule 29B of Mines Rules, 1955 that he/she is unfit for :
 a. * Any employment in mines.
-b.* Any employment below………. Ground.
-c. * Any employment on work………..(Specify in detail) is hereby notified that he/she should
+b.* Any employment below.......... Ground.
+c. * Any employment on work...........(Specify in detail) is hereby notified that he/she should
 present himself/herself* for a medical re -examination by the Appellate Medical Board at
-………. (give exact description of place) on**………….(give date) at ……….(Give
+.......... (give exact description of place) on**.............(give date) at ..........(Give
 time).
-Shri/Shrimati*…….may note that if he/she* fails without reasonable cause, to submit
+Shri/Shrimati*.......may note that if he/she* fails without reasonable cause, to submit
 himself/herself* for the medical re -examination aforesaid he/she* shall not be retained in
 employment in the mine.
 Signature of manager
-……………………mine.
+........................mine.
 *Delete whatever is not applicable
 **15 days, prior notice is to be given to a medical re-examination by the Appellate Medical Board.
 
@@ -2133,44 +2133,44 @@ Signature of manager
 (See rule 29J(2) (b) )
 Second and final notice of medical re-examination by Appellate
 Medical Board
-No………….. Date……………19
-SHRI/Shrimati*………..Nature of employment……………serial number from Form B Register…………
-son/daughter/wife* of ………….., failed to present himself/herself* for medical re-examination on …..in
-respect of which he/she* had been given a notice on …………
+No.............. Date...............19
+SHRI/Shrimati*...........Nature of employment...............serial number from Form B Register............
+son/daughter/wife* of .............., failed to present himself/herself* for medical re-examination on .....in
+respect of which he/she* had been given a notice on ............
 He/She* is hereby again notified that he/she* should present himself/herself* for a medical re -examination
-by the Appellate Medical Board at ……..(give exact description of place) on**……….(give date) at
-…………(give time).
-Shri/Shrimati*…..may note that if he/she* fails to submit himself/herself* for the medical re -examination
+by the Appellate Medical Board at ........(give exact description of place) on**..........(give date) at
+............(give time).
+Shri/Shrimati*.....may note that if he/she* fails to submit himself/herself* for the medical re -examination
 aforesaid, he/she* shall not be retained in employment in the mine.
 Signature of Manager
-……………….. mine.
+.................... mine.
 * Delete whatever is not applicable.
 **15 days’ prior notice is to be given of medical re-examination by the Appellate Medical Board.
 (FORM – S)
 (See rule 29L)
 Report of medical re-examination by Appellate Medical Board
 (To be issued in triplicate)**
-We do hereby certify that we have examined Shri/Shrimati* ……….. Nature of
-employment…….., Serial Number from Form B Register………….. of ….. mine, who has been
+We do hereby certify that we have examined Shri/Shrimati* ........... Nature of
+employment........, Serial Number from Form B Register.............. of ..... mine, who has been
 declared medically unfit for.
 5. * any employment in mine.
 6. * any employment belowground.
-7. * any employment in work……….
+7. * any employment in work..........
 (Specify in details)
 as a result of a medical examination under rule 29B. Our Report is given overleaf.
 
 === PAGE 46 ===
 We consider that –
 1. He/She* is medically fit for any employment in mine.
-2. He/She* is suffering from……….. and is medically unfit for
+2. He/She* is suffering from........... and is medically unfit for
 (a) * any employment in mine.
 (b) * any employment belowground.
-(c) * any employment in work……….
+(c) * any employment in work..........
 (Specify in details)
-3. He/She is suffering from…..and should get this disability/cured/controlled* and should be again
-examined within a period of ……………months. He will appear for re -examination within a period
-of…………months. He will appear for re-examination with the result of test of………* and opinion of
-………specialist from…………He may be permitted/not permitted* to carry on his duties during this
+3. He/She is suffering from.....and should get this disability/cured/controlled* and should be again
+examined within a period of ...............months. He will appear for re -examination within a period
+of............months. He will appear for re-examination with the result of test of.........* and opinion of
+.........specialist from............He may be permitted/not permitted* to carry on his duties during this
 period.
 Signature of members of
 Appellate Medical Board
@@ -2178,24 +2178,24 @@ Appellate Medical Board
 **One copy of the certificate shall be handed over to the person concerned and another copy shall be sent to the manager of the mine
 concerned by registered post, and the third copy shall be retained by the Convener of the Appellate Medical Board.
 REPORT OF THE APPLELLATE MEDICAL BOARD
-Annexure to certificate No………….as result of Medical examination identification mark :
-On……………. Left thumb impression
+Annexure to certificate No.............as result of Medical examination identification mark :
+On................ Left thumb impression
 Of the candidate
 1. General development. Good/Fair/Poor
-2. Height……….cms. 3. Weight……….kg.
-4. (i) Eyes………visual acuity Distant vision(with or without glasses)
+2. Height..........cms. 3. Weight..........kg.
+4. (i) Eyes.........visual acuity Distant vision(with or without glasses)
 (ii) any organic disease of eyes.
-*(iii) night blindness Right eye………Left eye………….
-*(iv) Colour blindness……….(v) Squint…………………..
+*(iii) night blindness Right eye.........Left eye.............
+*(iv) Colour blindness..........(v) Squint.......................
 (* to be tested in special cases)
-(i) Hearing………(ii) any organic disease
+(i) Hearing.........(ii) any organic disease
 6. Respiratory system :
 Chest measurement
-8. after full inspiration …….cms (ii) after full expiration……
+8. after full inspiration .......cms (ii) after full expiration......
 7. Circulatory system :
-Blood pressure…………. Pulse…………..
+Blood pressure............. Pulse..............
 9. Nervous system :
-History of fits or epilepsy…..Paralysis……..Mental health………
+History of fits or epilepsy.....Paralysis........Mental health.........
 
 === PAGE 47 ===
 10. Locomotion system :
@@ -2203,7 +2203,7 @@ History of fits or epilepsy…..Paralysis……..Mental health………
 12. Hernia :
 13.Hydrocele :
 14.Any other abnormality :
-Urine: Reaction…….. Albumin……… Sugar………..
+Urine: Reaction........ Albumin......... Sugar...........
 15.Skiagram of chest :
 16.Any other test considered necessary by the examining authority.
 17.Any opinion of specialist considered necessary.
@@ -2211,22 +2211,22 @@ Place : Signature of the Appellate Medical Board
 (FORM – T)
 (See rule 29-P(i))
 Annual Return for the year ending on the 31st December
-1. Name of mines………………
-2. Postal address of Mines……………
-3. Date of opening ………………..
-4. Date of closing (if closed)………….
-5. Situation of Mine (District/State)…………..
-6. Name of Owner………..Postal address of owner…………
-7. Number of persons required to be medically examined……….
-9. Number of persons medically examined……………
-10. Number of persons declared medically unfit…………
-11. Categorisation of the persons declared unfit………….
+1. Name of mines..................
+2. Postal address of Mines...............
+3. Date of opening ....................
+4. Date of closing (if closed).............
+5. Situation of Mine (District/State)..............
+6. Name of Owner...........Postal address of owner............
+7. Number of persons required to be medically examined..........
+9. Number of persons medically examined...............
+10. Number of persons declared medically unfit............
+11. Categorisation of the persons declared unfit.............
 Certified that the information given above is correct to the best of my knowledge.
-Date……………… Signature……………..
+Date.................. Signature.................
 1(FORM – U)
 (See rule 29R and S)
-Name of Mine………Owner…………Manager……………..Place/installation inspected…………………..
-Inspected by ………………on ……………Accompanied by………………
+Name of Mine.........Owner............Manager.................Place/installation inspected.......................
+Inspected by ..................on ...............Accompanied by..................
 Observations Remedial Action taken Date on Remarks
 Measures for remedial which action if any
 Suggested measures taken
@@ -2235,5 +2235,5 @@ Inspector with date
 Signature of mine official
 Accompanying the work-
 Men’s Inspector
-Date……..Designation
+Date........Designation
 1. Inserted by GSR 316 dated 26.4.1986
