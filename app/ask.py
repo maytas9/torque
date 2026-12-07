@@ -53,15 +53,27 @@ def retrieve(question, k_general=6, k_mining=14, per_doc=4, keep=10):
     return picked
 
 
+FALLBACK_MODELS = list(dict.fromkeys([
+    MODEL,
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-3.1-flash-lite",
+]))
+
+
 def ask_gemini(prompt):
-    for attempt in range(4):
-        try:
-            return client.models.generate_content(model=MODEL, contents=prompt).text
-        except Exception as e:
-            if "503" in str(e) or "429" in str(e):
-                time.sleep(5 * (attempt + 1))
-            else:
+    for attempt in range(2):
+        for model_name in FALLBACK_MODELS:
+            try:
+                return client.models.generate_content(model=model_name, contents=prompt).text
+            except Exception as e:
+                msg = str(e)
+                if "503" in msg or "429" in msg or "404" in msg:
+                    print(f"[torque] {model_name} busy, trying fallback...", file=sys.stderr)
+                    continue
                 raise
+        time.sleep(2)
     return "The AI service is busy right now. Please try again in a minute."
 
 

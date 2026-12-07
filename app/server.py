@@ -1,7 +1,12 @@
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, send_from_directory
 from app.ask import answer
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder="static")
+
+
+@app.get("/")
+def index():
+    return send_from_directory(app.static_folder, "index.html")
 
 
 @app.get("/health")
