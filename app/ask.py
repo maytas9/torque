@@ -1,4 +1,4 @@
-import os, re, sqlite3, sys, time
+import io, os, re, sqlite3, sys, time
 from pathlib import Path
 from dotenv import load_dotenv
 from google import genai
@@ -269,13 +269,139 @@ def _needs_web_fallback(text):
     return any(p in lower for p in miss_phrases)
 
 
+_WEB_STOPWORDS = {
+    "a", "an", "the", "is", "are", "was", "were", "be", "been", "being",
+    "what", "when", "where", "why", "who", "which", "how",
+    "do", "does", "did", "can", "could", "should", "must", "may", "might", "will", "would",
+    "for", "of", "to", "in", "on", "at", "by", "from", "with", "under", "about",
+    "between", "into", "and", "or", "as", "if", "it", "its", "this", "that",
+    "have", "has", "had", "me", "my", "please", "tell", "explain", "give", "describe",
+}
+
+
+def _web_keywords(question):
+    tokens = re.findall(r"[A-Za-z0-9]+", question)
+    kept = [t for t in tokens if t.lower() not in _WEB_STOPWORDS and len(t) > 1]
+    return kept or tokens
+
+
+def _web_search_queries(question):
+    kept = _web_keywords(question)
+    q1 = " ".join(kept[:10]).strip()
+    core = [t for t in kept if t.lower() not in {"rule", "rules", "law", "laws"}]
+    q2 = " ".join(core[:8]).strip()
+    if q2 and "india" not in q2.lower():
+        q2 = f"{q2} India"
+    q3 = question.rstrip("? ").strip()
+    queries = []
+    for q in (q1, q2, q3):
+        if q and q.lower() not in {x.lower() for x in queries}:
+            queries.append(q)
+    return queries[:2]
+
+
+def _pick_best_chunks(text, keywords, max_chunks=3, max_chars=3600):
+    text = re.sub(r"[ \t]+", " ", text or "")
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+    if not text:
+        return ""
+    if len(text) <= max_chars:
+        return text
+
+    kw_lower = [k.lower() for k in keywords if len(k) > 2]
+    substantive = [k for k in kw_lower if k not in {"rule", "rules", "act", "india", "indian", "law", "laws", "mine", "mining"}]
+    bigrams = [f"{kw_lower[i]} {kw_lower[i + 1]}" for i in range(len(kw_lower) - 1)]
+
+    # Build ~900-char overlapping windows aligned to paragraphs where possible
+    step, size = 700, 1000
+    windows = []
+    for start in range(0, len(text), step):
+        end = start + size
+        chunk = text[start:end].strip()
+        if len(chunk) < 60:
+            continue
+        cl = chunk.lower()
+        distinct = sum(1 for k in set(kw_lower) if k in cl)
+        sub_hits = sum(min(cl.count(k), 3) for k in set(substantive))
+        bg_hits = sum(1 for bg in set(bigrams) if bg in cl)
+        score = distinct * 4 + sub_hits * 2 + bg_hits * 5
+        windows.append((score, start, chunk))
+
+    if not windows:
+        return text[:max_chars]
+
+    windows.sort(key=lambda x: x[0], reverse=True)
+    chosen = []
+    used_ranges = []
+    total = 0
+    for score, start, chunk in windows:
+        if score <= 0 and chosen:
+            break
+        if any(abs(start - s) < 600 for s in used_ranges):
+            continue
+        if total + len(chunk) > max_chars and chosen:
+            break
+        chosen.append((start, chunk))
+        used_ranges.append(start)
+        total += len(chunk)
+        if len(chosen) >= max_chunks:
+            break
+
+    chosen.sort(key=lambda x: x[0])
+    return "\n\n...\n\n".join(c for _, c in chosen)
+
+
+def _fetch_relevant_excerpt(url, keywords, fallback_snippet):
+    if not url.startswith(("http://", "https://")):
+        return fallback_snippet
+
+    is_pdf_url = url.lower().split("?", 1)[0].endswith(".pdf")
+    try:
+        if is_pdf_url:
+            res = DDGS(timeout=12).extract(url, fmt="content")
+            raw = res.get("content") if isinstance(res, dict) else res
+            if isinstance(raw, (bytes, bytearray)) and raw.startswith(b"%PDF") and len(raw) <= 6_000_000:
+                from pypdf import PdfReader
+                reader = PdfReader(io.BytesIO(raw))
+                pages_text = []
+                for p_idx, page in enumerate(reader.pages[:120], 1):
+                    pt = (page.extract_text() or "").strip()
+                    if pt:
+                        pages_text.append(f"[Page {p_idx}] {pt}")
+                full_text = "\n\n".join(pages_text)
+                picked = _pick_best_chunks(full_text, keywords)
+                if len(picked) > len(fallback_snippet):
+                    return picked
+        else:
+            res = DDGS(timeout=10).extract(url, fmt="text_plain")
+            raw = res.get("content") if isinstance(res, dict) else res
+            if isinstance(raw, bytes):
+                raw = raw.decode("utf-8", errors="ignore")
+            if isinstance(raw, str):
+                picked = _pick_best_chunks(raw, keywords)
+                if len(picked) > len(fallback_snippet):
+                    return picked
+    except Exception as e:
+        print(f"[torque] extract failed for {url}: {e}", file=sys.stderr)
+
+    return fallback_snippet
+
+
+def _source_priority(href):
+    h = (href or "").lower()
+    if not h.startswith(("http://", "https://")):
+        return 3
+    if any(dom in h for dom in (".gov.in", ".nic.in", "indiacode.nic.in")):
+        return 0
+    return 1
+
+
 def answer_with_web_grounding(question):
-    web_hits = []
-    queries = [
-        f"{question} India mining law",
-        question,
-    ]
+    keywords = _web_keywords(question)
+    queries = _web_search_queries(question)
+    raw_results = []
     seen_urls = set()
+
     for q in queries:
         results = None
         for backend in ("yahoo", "auto"):
@@ -285,33 +411,44 @@ def answer_with_web_grounding(question):
                     break
             except Exception as e:
                 print(f"[torque] ddgs ({backend}) failed for {q!r}: {e}", file=sys.stderr)
-        if not results:
-            continue
         for r in results or []:
             href = (r.get("href") or "").strip()
-            clean_url = href if href.startswith(("http://", "https://")) else ""
-            title = (r.get("title") or clean_url or "Online Legal Source").strip()
+            title = (r.get("title") or href or "Online Legal Source").strip()
             body = (r.get("body") or "").strip()
             if not body or (href and href in seen_urls):
                 continue
             if href:
                 seen_urls.add(href)
-            meta = {
-                "title": f"[Web] {title}",
-                "version": clean_url,
-                "page_start": "Web",
-                "page_end": "Web",
-            }
-            web_hits.append((body, meta, 0.0))
-        if len(web_hits) >= 4:
+            raw_results.append((_source_priority(href), href, title, body))
+        if sum(1 for item in raw_results if item[0] == 0) >= 2:
             break
 
-    if not web_hits:
+    if not raw_results:
         return (
             "I couldn't find this in the local PDFs, and online legal search returned no results right now. Please try again shortly.",
             [],
             [],
         )
+
+    raw_results.sort(key=lambda x: x[0])
+    selected = raw_results[:5]
+
+    web_hits = []
+    fetched = 0
+    for prio, href, title, body in selected:
+        clean_url = href if href.startswith(("http://", "https://")) else ""
+        excerpt = body
+        if clean_url and fetched < 3:
+            excerpt = _fetch_relevant_excerpt(clean_url, keywords, body)
+            if len(excerpt) > len(body):
+                fetched += 1
+        meta = {
+            "title": f"[Web] {title}",
+            "version": clean_url,
+            "page_start": "Web",
+            "page_end": "Web",
+        }
+        web_hits.append((excerpt, meta, 0.0))
 
     excerpts = "\n\n".join(
         f"[{i + 1}] {m['title']}" + (f" ({m['version']})" if m['version'] else "") + f":\n{d}"
@@ -320,7 +457,7 @@ def answer_with_web_grounding(question):
     web_prompt = (
         "You are Torque, an AI legal assistant for Indian mining laws. "
         "The user's question is not covered in the local PDF index. "
-        "Answer strictly from the web search excerpts below, prioritizing official Indian legal sources "
+        "Answer strictly from the web excerpts below, prioritizing official Indian legal sources "
         "(such as indiacode.nic.in, dgms.gov.in, mines.gov.in, and ibm.gov.in). "
         "Cite sources inline using [1], [2], etc. "
         "Start your answer with: '*Note: Answered using online sources (not in local PDF index).*'\n\n"
