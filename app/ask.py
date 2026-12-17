@@ -1,4 +1,7 @@
 import io, os, re, sqlite3, sys, time
+import html
+import json
+import urllib.request
 from pathlib import Path
 from dotenv import load_dotenv
 from google import genai
@@ -292,12 +295,12 @@ def _web_search_queries(question):
     q2 = " ".join(core[:8]).strip()
     if q2 and "india" not in q2.lower():
         q2 = f"{q2} India"
-    q3 = question.rstrip("? ").strip()
+    q3 = f"{' '.join(core[:7]).strip()} provisions requirements India".strip()
     queries = []
     for q in (q1, q2, q3):
         if q and q.lower() not in {x.lower() for x in queries}:
             queries.append(q)
-    return queries[:2]
+    return queries
 
 
 def _pick_best_chunks(text, keywords, max_chunks=3, max_chars=3600):
@@ -309,15 +312,16 @@ def _pick_best_chunks(text, keywords, max_chunks=3, max_chars=3600):
         return text
 
     kw_lower = [k.lower() for k in keywords if len(k) > 2]
-    substantive = [k for k in kw_lower if k not in {"rule", "rules", "act", "india", "indian", "law", "laws", "mine", "mining"}]
+    substantive = [
+        k for k in kw_lower
+        if k not in {"rule", "rules", "act", "india", "indian", "law", "laws", "mine", "mining"}
+    ]
     bigrams = [f"{kw_lower[i]} {kw_lower[i + 1]}" for i in range(len(kw_lower) - 1)]
 
-    # Build ~900-char overlapping windows aligned to paragraphs where possible
     step, size = 700, 1000
     windows = []
     for start in range(0, len(text), step):
-        end = start + size
-        chunk = text[start:end].strip()
+        chunk = text[start:start + size].strip()
         if len(chunk) < 60:
             continue
         cl = chunk.lower()
@@ -351,27 +355,40 @@ def _pick_best_chunks(text, keywords, max_chunks=3, max_chars=3600):
     return "\n\n...\n\n".join(c for _, c in chosen)
 
 
+def _extract_pdf_bytes(raw, keywords):
+    if not (isinstance(raw, (bytes, bytearray)) and raw.startswith(b"%PDF") and len(raw) <= 6_000_000):
+        return ""
+    from pypdf import PdfReader
+    reader = PdfReader(io.BytesIO(raw))
+    pages_text = []
+    for p_idx, page in enumerate(reader.pages[:120], 1):
+        pt = (page.extract_text() or "").strip()
+        if pt:
+            pages_text.append(f"[Page {p_idx}] {pt}")
+    return _pick_best_chunks("\n\n".join(pages_text), keywords)
+
+
+def _html_to_text(raw_html):
+    cleaned = re.sub(r"(?is)<(script|style|noscript|header|footer|nav).*?>.*?</\1>", " ", raw_html)
+    cleaned = re.sub(r"(?i)<br\s*/?>|</p>|</div>|</li>|</tr>|</h[1-6]>", "\n", cleaned)
+    cleaned = re.sub(r"<[^>]+>", " ", cleaned)
+    return html.unescape(cleaned)
+
+
 def _fetch_relevant_excerpt(url, keywords, fallback_snippet):
     if not url.startswith(("http://", "https://")):
         return fallback_snippet
 
     is_pdf_url = url.lower().split("?", 1)[0].endswith(".pdf")
+
+    # 1. Try DDGS extract first
     try:
         if is_pdf_url:
             res = DDGS(timeout=12).extract(url, fmt="content")
             raw = res.get("content") if isinstance(res, dict) else res
-            if isinstance(raw, (bytes, bytearray)) and raw.startswith(b"%PDF") and len(raw) <= 6_000_000:
-                from pypdf import PdfReader
-                reader = PdfReader(io.BytesIO(raw))
-                pages_text = []
-                for p_idx, page in enumerate(reader.pages[:120], 1):
-                    pt = (page.extract_text() or "").strip()
-                    if pt:
-                        pages_text.append(f"[Page {p_idx}] {pt}")
-                full_text = "\n\n".join(pages_text)
-                picked = _pick_best_chunks(full_text, keywords)
-                if len(picked) > len(fallback_snippet):
-                    return picked
+            picked = _extract_pdf_bytes(raw, keywords)
+            if len(picked) > len(fallback_snippet):
+                return picked
         else:
             res = DDGS(timeout=10).extract(url, fmt="text_plain")
             raw = res.get("content") if isinstance(res, dict) else res
@@ -382,74 +399,164 @@ def _fetch_relevant_excerpt(url, keywords, fallback_snippet):
                 if len(picked) > len(fallback_snippet):
                     return picked
     except Exception as e:
-        print(f"[torque] extract failed for {url}: {e}", file=sys.stderr)
+        print(f"[torque] ddgs extract failed for {url[:80]}: {e}", file=sys.stderr)
+
+    # 2. Fallback: direct urllib fetch (keeps standard TLS verification)
+    try:
+        req = urllib.request.Request(
+            url,
+            headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0 Safari/537.36"},
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            ctype = (resp.headers.get("Content-Type") or "").lower()
+            raw = resp.read(6_000_001)
+        if len(raw) <= 6_000_000:
+            if is_pdf_url or "pdf" in ctype or raw.startswith(b"%PDF"):
+                picked = _extract_pdf_bytes(raw, keywords)
+            else:
+                text = _html_to_text(raw.decode("utf-8", errors="ignore"))
+                picked = _pick_best_chunks(text, keywords)
+            if len(picked) > len(fallback_snippet):
+                return picked
+    except Exception as e:
+        print(f"[torque] urllib fetch failed for {url[:80]}: {e}", file=sys.stderr)
 
     return fallback_snippet
+
+
+def _tavily_search(question, max_results=5):
+    api_key = (os.getenv("TAVILY_API_KEY") or "").strip()
+    if not api_key:
+        return []
+    payload = json.dumps({
+        "query": f"{question} India mining law",
+        "search_depth": "basic",
+        "max_results": max_results,
+        "include_raw_content": False,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        "https://api.tavily.com/search",
+        data=payload,
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        hits = []
+        for r in data.get("results") or []:
+            url = (r.get("url") or "").strip()
+            title = (r.get("title") or url or "Online Legal Source").strip()
+            body = (r.get("content") or "").strip()
+            if body:
+                hits.append((url, title, body))
+        print(f"[torque] tavily returned {len(hits)} results", file=sys.stderr)
+        return hits
+    except Exception as e:
+        print(f"[torque] tavily search failed: {e}", file=sys.stderr)
+        return []
+
+
+def _is_pdf_url(url):
+    return (url or "").lower().split("?", 1)[0].endswith(".pdf")
 
 
 def _source_priority(href):
     h = (href or "").lower()
     if not h.startswith(("http://", "https://")):
-        return 3
-    if any(dom in h for dom in (".gov.in", ".nic.in", "indiacode.nic.in")):
+        return 4
+    is_gov = any(dom in h for dom in (".gov.in", ".nic.in", "indiacode.nic.in"))
+    is_pdf = _is_pdf_url(h)
+    if is_gov and not is_pdf:
         return 0
-    return 1
+    if is_gov and is_pdf:
+        return 1
+    if not is_pdf:
+        return 2
+    return 3
 
 
-def answer_with_web_grounding(question):
-    keywords = _web_keywords(question)
-    queries = _web_search_queries(question)
+def _ddgs_collect(queries):
     raw_results = []
     seen_urls = set()
+    backends = ("yahoo", "google", "duckduckgo", "startpage", "mojeek", "auto")
 
     for q in queries:
-        results = None
-        for backend in ("yahoo", "auto"):
+        got_direct = False
+        for backend in backends:
             try:
                 results = DDGS(timeout=10).text(q, backend=backend, max_results=6)
-                if results:
-                    break
             except Exception as e:
                 print(f"[torque] ddgs ({backend}) failed for {q!r}: {e}", file=sys.stderr)
-        for r in results or []:
-            href = (r.get("href") or "").strip()
-            title = (r.get("title") or href or "Online Legal Source").strip()
-            body = (r.get("body") or "").strip()
-            if not body or (href and href in seen_urls):
                 continue
-            if href:
-                seen_urls.add(href)
-            raw_results.append((_source_priority(href), href, title, body))
-        if sum(1 for item in raw_results if item[0] == 0) >= 2:
+            if not results:
+                continue
+            direct_count = 0
+            for r in results:
+                href = (r.get("href") or "").strip()
+                title = (r.get("title") or href or "Online Legal Source").strip()
+                body = (r.get("body") or "").strip()
+                if not body or (href and href in seen_urls):
+                    continue
+                if href:
+                    seen_urls.add(href)
+                if href.startswith(("http://", "https://")):
+                    direct_count += 1
+                raw_results.append((_source_priority(href), href, title, body))
+            print(f"[torque] ddgs ({backend}) q={q!r} -> {len(results)} rows ({direct_count} direct URLs)", file=sys.stderr)
+            if direct_count >= 2:
+                got_direct = True
+                break
+        if got_direct and len([x for x in raw_results if x[0] < 4]) >= 4:
             break
 
-    if not raw_results:
-        return (
-            "I couldn't find this in the local PDFs, and online legal search returned no results right now. Please try again shortly.",
-            [],
-            [],
-        )
+    return raw_results
 
+
+def _select_balanced(raw_results, limit=5):
     raw_results.sort(key=lambda x: x[0])
-    selected = raw_results[:5]
+    chosen = []
+    pdf_count = 0
+    deferred = []
+    for item in raw_results:
+        _, href, _, _ = item
+        if _is_pdf_url(href):
+            if pdf_count < 2:
+                chosen.append(item)
+                pdf_count += 1
+            else:
+                deferred.append(item)
+        else:
+            chosen.append(item)
+        if len(chosen) >= limit:
+            break
+    for item in deferred:
+        if len(chosen) >= limit:
+            break
+        chosen.append(item)
+    return chosen
 
-    web_hits = []
-    fetched = 0
-    for prio, href, title, body in selected:
-        clean_url = href if href.startswith(("http://", "https://")) else ""
-        excerpt = body
-        if clean_url and fetched < 3:
-            excerpt = _fetch_relevant_excerpt(clean_url, keywords, body)
-            if len(excerpt) > len(body):
-                fetched += 1
-        meta = {
-            "title": f"[Web] {title}",
-            "version": clean_url,
-            "page_start": "Web",
-            "page_end": "Web",
-        }
-        web_hits.append((excerpt, meta, 0.0))
 
+def _is_empty_web_answer(text):
+    lower = (text or "").lower()
+    return any(p in lower for p in (
+        "no mention",
+        "no information",
+        "do not mention",
+        "does not mention",
+        "do not contain",
+        "does not contain",
+        "do not answer",
+        "does not answer",
+        "not covered",
+        "not mentioned",
+    ))
+
+
+def _synthesize_web_hits(question, web_hits):
     excerpts = "\n\n".join(
         f"[{i + 1}] {m['title']}" + (f" ({m['version']})" if m['version'] else "") + f":\n{d}"
         for i, (d, m, _) in enumerate(web_hits)
@@ -464,13 +571,76 @@ def answer_with_web_grounding(question):
         f"WEB EXCERPTS:\n{excerpts}\n\n"
         f"QUESTION: {question}\n\nANSWER:"
     )
-
     text = ask_gemini(web_prompt)
     used = cited_numbers(text, len(web_hits))
     if not used:
         sources = [(i + 1, web_hits[i][1], web_hits[i][2]) for i in range(min(3, len(web_hits)))]
     else:
         sources = [(i, web_hits[i - 1][1], web_hits[i - 1][2]) for i in used]
+    return text, sources
+
+
+def _build_web_hits(selected, keywords, skip_fetch_if_long=False):
+    web_hits = []
+    fetched = 0
+    for item in selected:
+        if len(item) == 4:
+            _, href, title, body = item
+        else:
+            href, title, body = item
+        clean_url = href if href.startswith(("http://", "https://")) else ""
+        excerpt = body
+        needs_fetch = clean_url and fetched < 3 and (not skip_fetch_if_long or len(body) < 400)
+        if needs_fetch:
+            excerpt = _fetch_relevant_excerpt(clean_url, keywords, body)
+            if len(excerpt) > len(body):
+                fetched += 1
+        meta = {
+            "title": f"[Web] {title}",
+            "version": clean_url,
+            "page_start": "Web",
+            "page_end": "Web",
+        }
+        web_hits.append((excerpt, meta, 0.0))
+    print(f"[torque] web_hits lengths={[len(d) for d, _, _ in web_hits]} urls={[bool(m['version']) for _, m, _ in web_hits]}", file=sys.stderr)
+    return web_hits
+
+
+def answer_with_web_grounding(question):
+    keywords = _web_keywords(question)
+
+    # 1. Preferred on Render: Tavily Search API (if TAVILY_API_KEY is configured)
+    tavily_rows = _tavily_search(question, max_results=5)
+    if tavily_rows:
+        web_hits = _build_web_hits(tavily_rows, keywords, skip_fetch_if_long=True)
+        text, sources = _synthesize_web_hits(question, web_hits)
+        if not _is_empty_web_answer(text):
+            return text, sources, web_hits
+
+    # 2. Keyless fallback: DDGS across direct-URL backends with HTML+PDF balance
+    queries = _web_search_queries(question)
+    raw_results = _ddgs_collect(queries[:2])
+    if not raw_results:
+        return (
+            "I couldn't find this in the local PDFs, and online legal search returned no results right now. Please try again shortly.",
+            [],
+            [],
+        )
+
+    selected = _select_balanced(raw_results, limit=5)
+    web_hits = _build_web_hits(selected, keywords)
+    text, sources = _synthesize_web_hits(question, web_hits)
+
+    # 3. Retry once with an explainer-focused query if excerpts missed the rules
+    if _is_empty_web_answer(text) and len(queries) > 2:
+        print("[torque] first web pass lacked rule text; retrying with provisions query...", file=sys.stderr)
+        retry_raw = _ddgs_collect([queries[2]])
+        if retry_raw:
+            retry_hits = _build_web_hits(_select_balanced(retry_raw, limit=5), keywords)
+            retry_text, retry_sources = _synthesize_web_hits(question, retry_hits)
+            if not _is_empty_web_answer(retry_text):
+                return retry_text, retry_sources, retry_hits
+
     return text, sources, web_hits
 
 
