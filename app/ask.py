@@ -2,6 +2,8 @@ import os, re, sqlite3, sys, time
 from pathlib import Path
 from dotenv import load_dotenv
 from google import genai
+from google.genai import types
+from ddgs import DDGS
 
 load_dotenv()
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
@@ -238,19 +240,121 @@ def _normalize_hours(text):
     text = text.replace("between the hours of 10 am and 5 am", "between the hours of 10 P.M. and 5 A.M.")
     return text
 
+
+def is_mining_law_relevant(question):
+    check_prompt = (
+        "You are a strict domain classifier for an Indian mining law assistant. "
+        "Is the following question related to Indian mining laws, mine safety, "
+        "mineral regulations (such as Mines Act 1952, MCDR 2017, CMR 2017, MMR 1961), "
+        "DGMS circulars, mine workers' welfare/rights, or mining compliance? "
+        "Reply with ONLY 'YES' or 'NO'.\n\n"
+        f"Question: {question}"
+    )
+    verdict = (ask_gemini(check_prompt) or "").strip().upper()
+    return verdict.startswith("YES")
+
+
+def _needs_web_fallback(text):
+    lower = (text or "").lower()
+    miss_phrases = (
+        "do not answer",
+        "does not answer",
+        "not mentioned in the provided",
+        "not covered in the provided",
+        "couldn't find",
+        "could not find",
+        "no information in the provided",
+        "provided excerpts do not",
+    )
+    return any(p in lower for p in miss_phrases)
+
+
+def answer_with_web_grounding(question):
+    web_hits = []
+    queries = [
+        f"{question} India mining law",
+        question,
+    ]
+    seen_urls = set()
+    for q in queries:
+        results = None
+        for backend in ("yahoo", "auto"):
+            try:
+                results = DDGS(timeout=10).text(q, backend=backend, max_results=6)
+                if results:
+                    break
+            except Exception as e:
+                print(f"[torque] ddgs ({backend}) failed for {q!r}: {e}", file=sys.stderr)
+        if not results:
+            continue
+        for r in results or []:
+            href = (r.get("href") or "").strip()
+            clean_url = href if href.startswith(("http://", "https://")) else ""
+            title = (r.get("title") or clean_url or "Online Legal Source").strip()
+            body = (r.get("body") or "").strip()
+            if not body or (href and href in seen_urls):
+                continue
+            if href:
+                seen_urls.add(href)
+            meta = {
+                "title": f"[Web] {title}",
+                "version": clean_url,
+                "page_start": "Web",
+                "page_end": "Web",
+            }
+            web_hits.append((body, meta, 0.0))
+        if len(web_hits) >= 4:
+            break
+
+    if not web_hits:
+        return (
+            "I couldn't find this in the local PDFs, and online legal search returned no results right now. Please try again shortly.",
+            [],
+            [],
+        )
+
+    excerpts = "\n\n".join(
+        f"[{i + 1}] {m['title']}" + (f" ({m['version']})" if m['version'] else "") + f":\n{d}"
+        for i, (d, m, _) in enumerate(web_hits)
+    )
+    web_prompt = (
+        "You are Torque, an AI legal assistant for Indian mining laws. "
+        "The user's question is not covered in the local PDF index. "
+        "Answer strictly from the web search excerpts below, prioritizing official Indian legal sources "
+        "(such as indiacode.nic.in, dgms.gov.in, mines.gov.in, and ibm.gov.in). "
+        "Cite sources inline using [1], [2], etc. "
+        "Start your answer with: '*Note: Answered using online sources (not in local PDF index).*'\n\n"
+        f"WEB EXCERPTS:\n{excerpts}\n\n"
+        f"QUESTION: {question}\n\nANSWER:"
+    )
+
+    text = ask_gemini(web_prompt)
+    used = cited_numbers(text, len(web_hits))
+    if not used:
+        sources = [(i + 1, web_hits[i][1], web_hits[i][2]) for i in range(min(3, len(web_hits)))]
+    else:
+        sources = [(i, web_hits[i - 1][1], web_hits[i - 1][2]) for i in used]
+    return text, sources, web_hits
+
+
 def answer(question):
     hits = retrieve(question)
-    if not hits:
-        return "I couldn't find that in the mining laws I have.", [], hits
-    excerpts = "\n\n".join(
-        f"[{i + 1}] {m['title']}, page {m['page_start']}:\n{d}"
-        for i, (d, m, _) in enumerate(hits)
-    )
-    prompt = f"{INSTRUCTIONS}\n\nEXCERPTS:\n{excerpts}\n\nQUESTION: {question}\n\nANSWER:"
-    text = ask_gemini(prompt)
-    used = cited_numbers(text, len(hits))
-    sources = [(i, hits[i - 1][1], hits[i - 1][2]) for i in used]
-    return text, sources, hits
+    if hits:
+        excerpts = "\n\n".join(
+            f"[{i + 1}] {m['title']}, page {m['page_start']}:\n{d}"
+            for i, (d, m, _) in enumerate(hits)
+        )
+        prompt = f"{INSTRUCTIONS}\n\nEXCERPTS:\n{excerpts}\n\nQUESTION: {question}\n\nANSWER:"
+        text = ask_gemini(prompt)
+        if not _needs_web_fallback(text):
+            used = cited_numbers(text, len(hits))
+            sources = [(i, hits[i - 1][1], hits[i - 1][2]) for i in used]
+            return text, sources, hits
+
+    if not is_mining_law_relevant(question):
+        return "I can only answer questions related to Indian mining laws and regulations.", [], []
+
+    return answer_with_web_grounding(question)
 
 
 if __name__ == "__main__":

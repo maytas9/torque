@@ -153,15 +153,38 @@ function fillBotCard(card, answerText, sources, isError = false) {
       num.className = "source-num";
       num.textContent = `[${s.index}]`;
 
-      const name = document.createElement("span");
+      const isWebUrl = Boolean(s.version && /^https?:\/\//i.test(s.version));
+      const isWeb = isWebUrl || s.page === "Web";
+
+      const name = document.createElement(isWebUrl ? "a" : "span");
       name.className = "source-name";
       name.textContent = s.title;
+      if (isWebUrl) {
+        name.href = s.version;
+        name.target = "_blank";
+        name.rel = "noopener noreferrer";
+        name.style.color = "inherit";
+        name.style.textDecoration = "underline";
+        name.style.textUnderlineOffset = "2px";
+        name.addEventListener("click", (e) => e.stopPropagation());
+      }
 
       const meta = document.createElement("span");
       meta.className = "source-meta";
       const parts = [];
-      if (s.version) parts.push(s.version);
-      if (s.page) parts.push(`p. ${s.page}`);
+      if (isWebUrl) {
+        try {
+          parts.push(new URL(s.version).hostname.replace(/^www\./, ""));
+        } catch (_err) {
+          parts.push("Online link");
+        }
+        parts.push("Online source");
+      } else if (isWeb) {
+        parts.push("Online source");
+      } else {
+        if (s.version) parts.push(s.version);
+        if (s.page) parts.push(`p. ${s.page}`);
+      }
       meta.textContent = parts.join(" · ");
 
       li.append(num, name, meta);
