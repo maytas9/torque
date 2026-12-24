@@ -1375,3 +1375,141 @@ html.dark .excerpt-body-content {
 /* === Scenario Advisor === */
 .msg-mode-tag { display: inline-block; margin-left: 8px; font-family: var(--font-mono); font-size: 0.68rem; font-weight: 500; padding: 2px 7px; border-radius: 4px; border: 1px solid rgb(245 158 11 / 0.32); background: rgb(245 158 11 / 0.1); color: var(--highlight); }
 
+/* === Animated Movable Mine Worker Mascot === */
+.miner-widget {
+  position: fixed;
+  left: 22px;
+  bottom: 22px;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  user-select: none;
+  touch-action: none;
+  animation: miner-entrance 0.72s cubic-bezier(0.2, 1.25, 0.35, 1) both;
+}
+
+.miner-widget[hidden],
+.miner-restore-btn[hidden] {
+  display: none;
+}
+
+.miner-widget.is-dragging { cursor: grabbing; }
+.miner-widget.is-dragging .miner-avatar { transform: scale(1.07) rotate(-4deg); }
+
+.miner-avatar {
+  cursor: grab;
+  filter: drop-shadow(0 12px 24px rgb(0 0 0 / 0.35));
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  line-height: 0;
+}
+.miner-avatar:hover { transform: scale(1.05); }
+
+.miner-hide-btn {
+  position: absolute;
+  bottom: 88px;
+  left: 80px;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  border: 1px solid var(--border, #3f3f46);
+  background: var(--card, #1c1917);
+  color: var(--muted-foreground, #a8a29e);
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 160ms ease, color 160ms ease, background-color 160ms ease;
+}
+.miner-widget:hover .miner-hide-btn,
+.miner-widget:focus-within .miner-hide-btn { opacity: 1; }
+.miner-hide-btn:hover { color: var(--destructive, #ef4444); background: var(--accent, #292524); }
+
+.miner-bubble {
+  max-width: 215px;
+  padding: 8px 12px;
+  border-radius: 12px 12px 12px 3px;
+  border: 1px solid rgb(245 158 11 / 0.42);
+  background: var(--card, #1c1917);
+  color: var(--foreground, #fafaf9);
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.38;
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.24);
+  opacity: 0;
+  transform: translateY(6px) scale(0.95);
+  pointer-events: none;
+  transition: opacity 220ms ease, transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.miner-bubble.is-visible { opacity: 1; transform: translateY(0) scale(1); }
+
+.miner-restore-btn {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 35;
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  border: 1px solid rgb(245 158 11 / 0.45);
+  background: var(--card, #1c1917);
+  color: var(--highlight, #f59e0b);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.22);
+  transition: transform 160ms ease, background-color 160ms ease;
+}
+.miner-restore-btn:hover { transform: scale(1.08); background: var(--accent, #292524); }
+
+.miner-body-bob { transform-origin: 60px 115px; animation: miner-bob 2.8s ease-in-out infinite; }
+.miner-arm-wave { transform-origin: 34px 88px; animation: miner-wave 2.4s ease-in-out infinite; }
+.miner-eyes { transform-origin: 60px 58px; animation: miner-blink 4.6s ease-in-out infinite; }
+.miner-lamp-bulb { animation: miner-glow 2.2s ease-in-out infinite; }
+.miner-light-cone { animation: miner-cone 2.2s ease-in-out infinite; }
+.miner-spark { animation: miner-sparkle 3.2s ease-in-out infinite; }
+.miner-spark.s2 { animation-delay: 0.9s; }
+.miner-spark.s3 { animation-delay: 1.8s; }
+
+@keyframes miner-entrance {
+  0% { opacity: 0; transform: translate(-48px, 36px) scale(0.7) rotate(-8deg); }
+  65% { opacity: 1; transform: translate(4px, -6px) scale(1.04) rotate(3deg); }
+  100% { opacity: 1; transform: translate(0, 0) scale(1) rotate(0deg); }
+}
+@keyframes miner-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes miner-wave {
+  0%, 60%, 100% { transform: rotate(0deg); }
+  12% { transform: rotate(-22deg); }
+  24% { transform: rotate(10deg); }
+  36% { transform: rotate(-18deg); }
+  48% { transform: rotate(6deg); }
+}
+@keyframes miner-blink {
+  0%, 44%, 48%, 92%, 96%, 100% { transform: scaleY(1); }
+  46%, 94% { transform: scaleY(0.12); }
+}
+@keyframes miner-glow {
+  0%, 100% { opacity: 0.85; filter: drop-shadow(0 0 3px #fde047); }
+  50% { opacity: 1; filter: drop-shadow(0 0 8px #fef08a); }
+}
+@keyframes miner-cone { 0%, 100% { opacity: 0.36; } 50% { opacity: 0.62; } }
+@keyframes miner-sparkle {
+  0%, 100% { opacity: 0.15; transform: translateY(0) scale(0.8); }
+  50% { opacity: 0.9; transform: translateY(-6px) scale(1.2); }
+}
+
+@media (max-width: 680px) {
+  .miner-widget { left: 10px; bottom: 10px; }
+  .miner-avatar svg { width: 68px; height: 74px; }
+  .miner-hide-btn { bottom: 62px; left: 58px; opacity: 0.85; }
+  .miner-bubble { max-width: 175px; font-size: 0.72rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .miner-widget, .miner-body-bob, .miner-arm-wave, .miner-eyes,
+  .miner-lamp-bulb, .miner-light-cone, .miner-spark { animation: none !important; }
+}
