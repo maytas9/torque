@@ -969,60 +969,37 @@ if (excerptBackdrop) excerptBackdrop.addEventListener("click", () => closeOverla
   };
 })();
 
-// === Torque Scenario Advisor ===
+// === Torque Scenario Advisor (Auto-Detected) ===
 (function () {
-  const toggleBtn = document.getElementById("scenario-toggle-btn");
-  const bar = document.getElementById("scenario-bar");
-  const sendBtn = document.getElementById("send-btn");
+  const SCENARIO_RX = /\b(?:what\s+(?:should|must)\s+(?:i|we|they|he|she|the\s+manager|the\s+owner|the\s+supervisor|someone)\s+do|what\s+steps\s+(?:should|must)|how\s+to\s+handle|in\s+case\s+of|suppose\s+|imagine\s+|if\s+a\s+(?:worker|miner|person|contractor|shot|fire|gas|roof|mine|machine)|a\s+(?:worker|miner|contractor|person|supervisor|shift)\s+(?:was|is|got|has|suffered|fell|died|injured|trapped|forced|asked|refused)|(?:accident|injury|fatality|collapse|roof\s+fall|misfire|gas\s+leak|methane\s+(?:is\s+)?detected|fire\s+broke|flood(?:ed|ing)|explosion|emergency)\b|who\s+(?:should|must)\s+be\s+notified\s+(?:immediately|now|first)|asking\s+workers\s+to\s+work|forced\s+overtime|forcing\s+(?:us|workers|miners))\b/i;
   const qInput = document.getElementById("question-input");
-  let active = false;
-  let forceOnce = false;
-
-  function setMode(on) {
-    active = Boolean(on);
-    if (toggleBtn) {
-      toggleBtn.classList.toggle("active", active);
-      toggleBtn.setAttribute("aria-pressed", active ? "true" : "false");
-    }
-    if (bar) bar.hidden = !active;
-    if (sendBtn) {
-      const sp = sendBtn.querySelector("span");
-      if (sp) sp.textContent = active ? "Analyze scenario" : "Ask Torque";
-    }
-    if (qInput) {
-      qInput.placeholder = active
-        ? "Describe what happened (e.g. A contract worker fell from a bench and fractured his leg...)"
-        : "Ask a question or upload a PDF notice (e.g. What are the daily working hour limits above and below ground?)";
-    }
+  if (qInput) {
+    qInput.placeholder = "Ask a question, describe an incident, or upload a mining PDF notice...";
   }
-
-  if (toggleBtn) toggleBtn.addEventListener("click", () => { setMode(!active); if (qInput) qInput.focus(); });
-  document.querySelectorAll(".scenario-chip").forEach((chip) => {
-    chip.addEventListener("click", () => {
-      const s = chip.getAttribute("data-scenario");
-      if (s) { forceOnce = true; submitQuestion(s); }
-    });
-  });
-
   const prevFetch = window.fetch.bind(window);
   window.fetch = async function (url, opts) {
-    if (url === "/ask" && (active || forceOnce)) {
-      forceOnce = false;
-      const res = await prevFetch("/api/scenario", opts);
-      if (res.ok) {
-        setTimeout(() => {
-          const cards = document.querySelectorAll("#chat-thread .msg-card:not(.user)");
-          const card = cards[cards.length - 1];
-          const role = card && card.querySelector(".msg-role");
-          if (role && !card.querySelector(".msg-mode-tag")) {
-            const tag = document.createElement("span");
-            tag.className = "msg-mode-tag";
-            tag.textContent = "Scenario Advisor";
-            role.after(tag);
+    if (url === "/ask" && opts && typeof opts.body === "string") {
+      try {
+        const body = JSON.parse(opts.body);
+        const q = String(body.question || "");
+        if (!body.pdfId && SCENARIO_RX.test(q)) {
+          const res = await prevFetch("/api/scenario", opts);
+          if (res.ok) {
+            setTimeout(() => {
+              const cards = document.querySelectorAll("#chat-thread .msg-card:not(.user)");
+              const card = cards[cards.length - 1];
+              const role = card && card.querySelector(".msg-role");
+              if (role && !card.querySelector(".msg-mode-tag")) {
+                const tag = document.createElement("span");
+                tag.className = "msg-mode-tag";
+                tag.textContent = "Scenario Advisor";
+                role.after(tag);
+              }
+            }, 80);
           }
-        }, 70);
-      }
-      return res;
+          return res;
+        }
+      } catch {}
     }
     return prevFetch(url, opts);
   };

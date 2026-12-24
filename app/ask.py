@@ -1233,6 +1233,19 @@ def is_mining_pdf_relevant(filename, pages):
     return kw_hits >= 2
 
 
+def _unpack_hit(hit):
+    if isinstance(hit, dict):
+        return str(hit.get("text") or ""), (hit.get("meta") if isinstance(hit.get("meta"), dict) else hit)
+    if isinstance(hit, (tuple, list)):
+        if len(hit) >= 2 and isinstance(hit[1], dict):
+            return str(hit[0] or ""), hit[1]
+        if len(hit) >= 3 and isinstance(hit[2], dict):
+            return str(hit[1] or ""), hit[2]
+        if len(hit) >= 2 and isinstance(hit[0], dict):
+            return str(hit[1] or ""), hit[0]
+    return str(hit), {}
+
+
 def answer_scenario(scenario, mode="simple", language="en", scope="all"):
     if not is_mining_law_relevant(scenario):
         return (
@@ -1241,7 +1254,8 @@ def answer_scenario(scenario, mode="simple", language="en", scope="all"):
             [],
             [],
         )
-    hits = retrieve(scenario, k_general=5, k_mining=12, per_doc=4, keep=12, scope=scope)
+    raw_hits = retrieve(scenario, k_general=5, k_mining=12, per_doc=4, keep=12, scope=scope)
+    hits = [_unpack_hit(h) for h in (raw_hits or [])]
     if not hits:
         return (
             "I couldn't find matching excerpts in the indexed Indian mining laws for this scenario. "
@@ -1284,4 +1298,5 @@ def answer_scenario(scenario, mode="simple", language="en", scope="all"):
         for i in indices
     ]
     return clean_text, sources, followups
+
 
