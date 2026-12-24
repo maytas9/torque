@@ -1196,3 +1196,82 @@ def synthesize_speech(raw_text, language="en"):
     raise RuntimeError("Voice synthesis failed: " + " | ".join(errors))
 
 
+# === Torque v2: Mining-Relevance Guard for Uploaded PDFs ===
+_MINING_PDF_PATTERNS = [
+    r"\bmines?\s+act\b",
+    r"\bmines?\s+rules?\b",
+    r"\bmine\s+rescue\b",
+    r"\bmines?\s+creche\b",
+    r"\bdgms\b",
+    r"\bdirectorate\s+general\s+of\s+mines\b",
+    r"\bmmdr\b",
+    r"\bmcdr\b",
+    r"\bcoal\s+mines?\b",
+    r"\bmetalliferous\s+mines?\b",
+    r"\boil\s+mines?\b",
+    r"\bopencast\b",
+    r"\bunderground\b",
+    r"\bcollier(?:y|ies)\b",
+    r"\boverman\b",
+    r"\bsirdar\b",
+    r"\bshot[- ]?firer\b",
+    r"\bblasting\b",
+    r"\bexplosives?\b",
+    r"\bfiredamp\b",
+    r"\bmethane\b",
+    r"\bventilation\b",
+    r"\bmining\s+lease\b",
+    r"\bmineral(?:s|\s+concession)?\b",
+    r"\bquarry(?:ing)?\b",
+    r"\bosh\s*(?:&|and)?\s*(?:wc\s*)?code\b",
+    r"\boccupational\s+safety\b",
+    r"\bworking\s+hours\b",
+    r"\bovertime\b",
+    r"\bsafety\s+committee\b",
+    r"\bmines?\s+inspector\b",
+    r"\bchief\s+inspector\b",
+    r"\bmine\s+worker(?:s)?\b",
+    r"\bmines?\s+regulation(?:s)?\b",
+    r"\bcreche\b",
+    r"\bcmr\b",
+    r"\bmmr\b",
+    r"\bomr\b",
+]
+
+
+def is_mining_pdf_relevant(filename, pages):
+    parts = []
+    for p in (pages or [])[:4]:
+        if isinstance(p, dict):
+            parts.append(str(p.get("text") or ""))
+        elif isinstance(p, (list, tuple)) and len(p) >= 2:
+            parts.append(str(p[1] or ""))
+        else:
+            parts.append(str(p))
+    sample = "\n".join(parts)[:3500]
+    cleaned = _re.sub(
+        r"\b(?:data|text|crypto(?:currency)?|bitcoin|opinion|web)\s+mining\b",
+        " ",
+        f"{filename} {sample}",
+        flags=_re.IGNORECASE,
+    )
+    kw_hits = sum(1 for pat in _MINING_PDF_PATTERNS if _re.search(pat, cleaned, _re.IGNORECASE))
+
+    if _os.getenv("GEMINI_API_KEY", "").strip():
+        try:
+            prompt = (
+                "You are a strict domain classifier for an Indian mining law assistant called Torque. "
+                "Does the uploaded PDF below relate to Indian mining, mining laws, mine safety, "
+                "mineral regulations, DGMS circulars/notices, explosives in mines, quarries, oil/coal/metal mines, "
+                "or mine workers' safety, health, welfare, wages, or working-condition rules (including OSH Code 2020)? "
+                "Reject unrelated documents such as resumes, CVs, recipes, personal invoices, unrelated college "
+                "assignments, novels, crypto/data mining articles, or general non-mining PDFs. "
+                "Reply with ONLY 'YES' or 'NO'.\n\n"
+                f"Filename: {filename}\n\nExcerpt:\n{sample}"
+            )
+            verdict = str(ask_gemini(prompt) or "").strip().upper()
+            return verdict.startswith("YES")
+        except Exception:
+            pass
+    return kw_hits >= 2
+

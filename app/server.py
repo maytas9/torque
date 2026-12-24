@@ -169,6 +169,14 @@ def admin_rebuild():
 def admin_rebuild_status():
     if not _check_admin():
         return jsonify({"error": "Invalid admin key."}), 401
+    # Enforce mining-law relevance on uploaded PDFs
+    _tq_m = _tq_ask_mod()
+    _tq_doc_id = locals().get('info', {}).get('docId') if 'info' in locals() else None
+    if _tq_doc_id and hasattr(_tq_m, '_UPLOADED_PDFS') and _tq_doc_id in _tq_m._UPLOADED_PDFS:
+        _tq_pdf = _tq_m._UPLOADED_PDFS[_tq_doc_id]
+        if not _tq_m.is_mining_pdf_relevant(_tq_pdf.get('filename',''), _tq_pdf.get('pages',[])):
+            _tq_m.remove_uploaded_pdf(_tq_doc_id)
+            return jsonify({'error': "This PDF doesn't appear to be related to mining laws, mine safety, or worker regulations. Please upload a relevant mining circular, notice, Act, Rule, or Regulation."}), 400
     return jsonify({
         "chunks": get_chunk_count(),
         "rebuild": get_rebuild_status(),
