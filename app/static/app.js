@@ -1,4 +1,5 @@
 const navbar = document.getElementById("navbar");
+const mainContainer = document.querySelector("main.container");
 const hero = document.getElementById("hero");
 const landingBlocks = document.getElementById("landing-blocks");
 const chatThread = document.getElementById("chat-thread");
@@ -17,13 +18,69 @@ const historyList = document.getElementById("history-list");
 const closeDrawerBtn = document.getElementById("close-drawer-btn");
 const clearHistoryBtn = document.getElementById("clear-history-btn");
 
-window.addEventListener("scroll", () => {
-  navbar.classList.toggle("scrolled", window.scrollY > 8);
-}, { passive: true });
+const teamModal = document.getElementById("team-modal");
+const teamBackdrop = document.getElementById("team-backdrop");
+const closeTeamBtn = document.getElementById("close-team-btn");
+
+const excerptModal = document.getElementById("excerpt-modal");
+const excerptBackdrop = document.getElementById("excerpt-backdrop");
+const closeExcerptBtn = document.getElementById("close-excerpt-btn");
+const excerptTitleEl = document.getElementById("excerpt-modal-title");
+const excerptSubEl = document.getElementById("excerpt-page-sub");
+const excerptBodyEl = document.getElementById("excerpt-body");
+
+let lastFocusedEl = null;
+
+window.addEventListener(
+  "scroll",
+  () => {
+    navbar.classList.toggle("scrolled", window.scrollY > 8);
+  },
+  { passive: true }
+);
 
 themeToggle.addEventListener("click", () => {
   const isDark = document.documentElement.classList.toggle("dark");
   localStorage.setItem("torque-theme", isDark ? "dark" : "light");
+});
+
+function openOverlay(panel, backdrop, focusTarget) {
+  if (!panel || !backdrop) return;
+  lastFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  backdrop.hidden = false;
+  panel.hidden = false;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      backdrop.classList.add("is-open");
+      panel.classList.add("is-open");
+      if (focusTarget) focusTarget.focus();
+    });
+  });
+}
+
+function closeOverlay(panel, backdrop) {
+  if (!panel || !backdrop || panel.hidden) return;
+  backdrop.classList.remove("is-open");
+  panel.classList.remove("is-open");
+  setTimeout(() => {
+    panel.hidden = true;
+    backdrop.hidden = true;
+    if (lastFocusedEl && typeof lastFocusedEl.focus === "function") {
+      lastFocusedEl.focus();
+      lastFocusedEl = null;
+    }
+  }, 220);
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (excerptModal && !excerptModal.hidden) {
+    closeOverlay(excerptModal, excerptBackdrop);
+  } else if (teamModal && !teamModal.hidden) {
+    closeOverlay(teamModal, teamBackdrop);
+  } else if (historyDrawer && !historyDrawer.hidden) {
+    closeOverlay(historyDrawer, historyBackdrop);
+  }
 });
 
 function resetChat() {
@@ -31,6 +88,7 @@ function resetChat() {
   chatThread.hidden = true;
   landingBlocks.hidden = false;
   hero.classList.remove("compact");
+  if (mainContainer) mainContainer.classList.remove("chat-mode");
   clearBtn.hidden = true;
   input.value = "";
   input.style.height = "auto";
@@ -40,6 +98,14 @@ function resetChat() {
 
 newChatBtn.addEventListener("click", resetChat);
 clearBtn.addEventListener("click", resetChat);
+
+function enterChatMode() {
+  landingBlocks.hidden = true;
+  chatThread.hidden = false;
+  hero.classList.add("compact");
+  if (mainContainer) mainContainer.classList.add("chat-mode");
+  clearBtn.hidden = false;
+}
 
 document.querySelectorAll(".starter-card").forEach((card) => {
   card.addEventListener("click", () => {
@@ -66,11 +132,117 @@ form.addEventListener("submit", (e) => {
   if (q) submitQuestion(q);
 });
 
-function enterChatMode() {
-  landingBlocks.hidden = true;
-  chatThread.hidden = false;
-  hero.classList.add("compact");
-  clearBtn.hidden = false;
+function appendInlineFormatted(parent, text, sourceMap, cardEl) {
+  const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|\[\d+(?:\s*,\s*\d+)*\])/g;
+  let lastIndex = 0;
+  let match;
+
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parent.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+    }
+    const token = match[0];
+
+    if (token.startsWith("**") && token.endsWith("**")) {
+      const strong = document.createElement("strong");
+      strong.textContent = token.slice(2, -2);
+      parent.appendChild(strong);
+    } else if (token.startsWith("*") && token.endsWith("*")) {
+      const em = document.createElement("em");
+      em.textContent = token.slice(1, -1);
+      parent.appendChild(em);
+    } else if (token.startsWith("[") && token.endsWith("]")) {
+      const nums = token
+        .slice(1, -1)
+        .split(",")
+        .map((s) => Number.parseInt(s.trim(), 10))
+        .filter((n) => !Number.isNaN(n));
+
+      const hasKnown = nums.some((n) => sourceMap.has(n));
+      if (!hasKnown) {
+        parent.appendChild(document.createTextNode(token));
+      } else {
+        nums.forEach((n) => {
+          const src = sourceMap.get(n);
+          if (!src) {
+            parent.appendChild(document.createTextNode(`[${n}]`));
+            return;
+          }
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "inline-cite";
+          btn.textContent = `[${n}]`;
+          btn.title = `View source [${n}]: ${src.title}`;
+          btn.addEventListener("click", () => {
+            const pill = cardEl.querySelector(`.source-pill[data-source-index="${n}"]`);
+            if (pill) {
+              pill.scrollIntoView({ behavior: "smooth", block: "nearest" });
+              pill.classList.add("source-highlight");
+              setTimeout(() => pill.classList.remove("source-highlight"), 1400);
+            }
+            if (src.version && /^https?:\/\//i.test(src.version)) {
+              const link = pill?.querySelector("a");
+              if (link) link.focus();
+            } else if (src.doc || src.title) {
+              openExcerptModal(src.doc || src.title, src.page || "1", src.title);
+            }
+          });
+          parent.appendChild(btn);
+        });
+      }
+    }
+
+    lastIndex = pattern.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    parent.appendChild(document.createTextNode(text.slice(lastIndex)));
+  }
+}
+
+function renderFormattedBody(container, rawText, sources, cardEl) {
+  const sourceMap = new Map();
+  if (Array.isArray(sources)) {
+    sources.forEach((s) => sourceMap.set(Number(s.index), s));
+  }
+
+  const lines = String(rawText || "").split(/\r?\n/);
+  let listEl = null;
+
+  lines.forEach((line) => {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      listEl = null;
+      return;
+    }
+
+    if (/^\*Note:.*\*$/i.test(trimmed)) {
+      listEl = null;
+      const note = document.createElement("div");
+      note.className = "online-note";
+      note.textContent = trimmed.slice(1, -1);
+      container.appendChild(note);
+      return;
+    }
+
+    const bulletMatch = trimmed.match(/^[-*]\s+(.+)$/);
+    if (bulletMatch) {
+      if (!listEl) {
+        listEl = document.createElement("ul");
+        listEl.className = "msg-list";
+        container.appendChild(listEl);
+      }
+      const li = document.createElement("li");
+      appendInlineFormatted(li, bulletMatch[1], sourceMap, cardEl);
+      listEl.appendChild(li);
+      return;
+    }
+
+    listEl = null;
+    const p = document.createElement("p");
+    appendInlineFormatted(p, trimmed, sourceMap, cardEl);
+    container.appendChild(p);
+  });
 }
 
 function appendUserCard(text) {
@@ -86,11 +258,13 @@ function appendUserCard(text) {
 
   const body = document.createElement("div");
   body.className = "msg-body";
-  body.textContent = text;
+  const p = document.createElement("p");
+  p.textContent = text;
+  body.appendChild(p);
 
   card.append(head, body);
   chatThread.appendChild(card);
-  card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  card.scrollIntoView({ behavior: "smooth", block: "end" });
 }
 
 function appendThinkingCard() {
@@ -104,33 +278,93 @@ function appendThinkingCard() {
   role.textContent = "Torque";
   head.appendChild(role);
 
+  const wrap = document.createElement("div");
+  wrap.className = "thinking-wrap";
+
   const row = document.createElement("div");
   row.className = "thinking-row";
   const spinner = document.createElement("span");
   spinner.className = "spinner";
   const label = document.createElement("span");
-  label.textContent = "Searching indexed Indian mining laws...";
+  label.textContent = "Searching 4,706 indexed Indian mining law excerpts...";
   row.append(spinner, label);
 
-  card.append(head, row);
+  const skeleton = document.createElement("div");
+  skeleton.className = "skeleton-lines";
+  ["w-92", "w-78", "w-54"].forEach((w) => {
+    const bar = document.createElement("span");
+    bar.className = `skeleton-bar ${w}`;
+    skeleton.appendChild(bar);
+  });
+
+  wrap.append(row, skeleton);
+  card.append(head, wrap);
   chatThread.appendChild(card);
-  card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  card.scrollIntoView({ behavior: "smooth", block: "end" });
   return card;
 }
 
-function fillBotCard(card, answerText, sources, isError = false) {
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function fillBotCard(card, answerText, sources, isError = false, retryQuestion = "") {
   card.innerHTML = "";
 
   const head = document.createElement("div");
   head.className = "msg-head";
+
   const role = document.createElement("span");
   role.className = "msg-role torque";
   role.textContent = "Torque";
-  head.appendChild(role);
+
+  const actions = document.createElement("div");
+  actions.className = "msg-actions";
+
+  if (!isError && answerText) {
+    const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.className = "msg-action-btn";
+    copyBtn.textContent = "Copy";
+    copyBtn.addEventListener("click", async () => {
+      const ok = await copyText(answerText);
+      copyBtn.textContent = ok ? "Copied" : "Copy failed";
+      copyBtn.classList.toggle("copied", ok);
+      setTimeout(() => {
+        copyBtn.textContent = "Copy";
+        copyBtn.classList.remove("copied");
+      }, 1800);
+    });
+    actions.appendChild(copyBtn);
+  }
+
+  if (isError && retryQuestion) {
+    const retryBtn = document.createElement("button");
+    retryBtn.type = "button";
+    retryBtn.className = "msg-action-btn";
+    retryBtn.textContent = "Retry";
+    retryBtn.addEventListener("click", () => {
+      submitQuestion(retryQuestion);
+    });
+    actions.appendChild(retryBtn);
+  }
+
+  head.append(role, actions);
 
   const body = document.createElement("div");
   body.className = isError ? "msg-body error" : "msg-body";
-  body.textContent = answerText;
+  if (isError) {
+    const p = document.createElement("p");
+    p.textContent = answerText;
+    body.appendChild(p);
+  } else {
+    renderFormattedBody(body, answerText, sources, card);
+  }
 
   card.append(head, body);
 
@@ -140,21 +374,23 @@ function fillBotCard(card, answerText, sources, isError = false) {
 
     const title = document.createElement("div");
     title.className = "sources-title";
-    title.textContent = "Sources cited from database";
+    title.textContent = "Sources cited";
 
     const list = document.createElement("ul");
     list.className = "source-list";
 
     sources.forEach((s) => {
       const li = document.createElement("li");
-      li.className = "source-pill";
+      li.dataset.sourceIndex = String(s.index);
+
+      const isWebUrl = Boolean(s.version && /^https?:\/\//i.test(s.version));
+      const isWeb = isWebUrl || s.page === "Web";
+
+      li.className = isWeb ? "source-pill" : "source-pill clickable-source";
 
       const num = document.createElement("span");
       num.className = "source-num";
       num.textContent = `[${s.index}]`;
-
-      const isWebUrl = Boolean(s.version && /^https?:\/\//i.test(s.version));
-      const isWeb = isWebUrl || s.page === "Web";
 
       const name = document.createElement(isWebUrl ? "a" : "span");
       name.className = "source-name";
@@ -166,7 +402,6 @@ function fillBotCard(card, answerText, sources, isError = false) {
         name.style.color = "inherit";
         name.style.textDecoration = "underline";
         name.style.textUnderlineOffset = "2px";
-        name.addEventListener("click", (e) => e.stopPropagation());
       }
 
       const meta = document.createElement("span");
@@ -175,7 +410,7 @@ function fillBotCard(card, answerText, sources, isError = false) {
       if (isWebUrl) {
         try {
           parts.push(new URL(s.version).hostname.replace(/^www\./, ""));
-        } catch (_err) {
+        } catch {
           parts.push("Online link");
         }
         parts.push("Online source");
@@ -188,6 +423,28 @@ function fillBotCard(card, answerText, sources, isError = false) {
       meta.textContent = parts.join(" · ");
 
       li.append(num, name, meta);
+
+      if (!isWeb) {
+        li.setAttribute("role", "button");
+        li.setAttribute("tabindex", "0");
+        li.dataset.doc = s.doc || "";
+        li.dataset.page = String(s.page || "1");
+
+        const cue = document.createElement("span");
+        cue.className = "source-view-cue";
+        cue.textContent = "View text →";
+        li.appendChild(cue);
+
+        const open = () => openExcerptModal(s.doc || s.title, s.page || "1", s.title);
+        li.addEventListener("click", open);
+        li.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            open();
+          }
+        });
+      }
+
       list.appendChild(li);
     });
 
@@ -195,7 +452,7 @@ function fillBotCard(card, answerText, sources, isError = false) {
     card.appendChild(box);
   }
 
-  card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  card.scrollIntoView({ behavior: "smooth", block: "end" });
 }
 
 async function submitQuestion(question) {
@@ -215,37 +472,37 @@ async function submitQuestion(question) {
     });
     const data = await res.json();
     if (!res.ok) {
-      fillBotCard(botCard, data.error || "Request failed.", [], true);
+      fillBotCard(botCard, data.error || "Request failed.", [], true, question);
     } else {
       fillBotCard(botCard, data.answer, data.sources || []);
       loadHistory();
     }
-  } catch (err) {
-    fillBotCard(botCard, "Torque is waking up or temporarily busy — please wait 30 seconds and try again.", [], true);
+  } catch {
+    fillBotCard(
+      botCard,
+      "Torque is temporarily unavailable — please wait a moment and try again.",
+      [],
+      true,
+      question
+    );
   } finally {
     sendBtn.disabled = false;
     input.focus();
   }
 }
 
-/* History Drawer Logic */
 function openDrawer() {
-  historyBackdrop.hidden = false;
-  historyDrawer.hidden = false;
+  openOverlay(historyDrawer, historyBackdrop, closeDrawerBtn);
   loadHistory();
 }
 
 function closeDrawer() {
-  historyBackdrop.hidden = true;
-  historyDrawer.hidden = true;
+  closeOverlay(historyDrawer, historyBackdrop);
 }
 
 historyBtn.addEventListener("click", openDrawer);
 closeDrawerBtn.addEventListener("click", closeDrawer);
 historyBackdrop.addEventListener("click", closeDrawer);
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !historyDrawer.hidden) closeDrawer();
-});
 
 clearHistoryBtn.addEventListener("click", async () => {
   await fetch("/history", { method: "DELETE" });
@@ -336,89 +593,47 @@ async function loadHistory() {
 
 loadHistory();
 
-
-// === Meet Team LearnLoop Modal ===
 (function () {
-  const modal = document.getElementById("team-modal");
-  const backdrop = document.getElementById("team-backdrop");
-  const closeBtn = document.getElementById("close-team-btn");
   const triggers = [
     document.getElementById("team-btn"),
     ...document.querySelectorAll(".team-trigger"),
   ].filter(Boolean);
 
-  if (!modal || !backdrop) return;
-
-  const openModal = () => {
-    modal.hidden = false;
-    backdrop.hidden = false;
-  };
-  const closeModal = () => {
-    modal.hidden = true;
-    backdrop.hidden = true;
-  };
-
-  triggers.forEach((el) => el.addEventListener("click", openModal));
-  if (closeBtn) closeBtn.addEventListener("click", closeModal);
-  backdrop.addEventListener("click", closeModal);
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !modal.hidden) closeModal();
-  });
+  if (!teamModal || !teamBackdrop) return;
+  triggers.forEach((el) =>
+    el.addEventListener("click", () => openOverlay(teamModal, teamBackdrop, closeTeamBtn))
+  );
+  if (closeTeamBtn) {
+    closeTeamBtn.addEventListener("click", () => closeOverlay(teamModal, teamBackdrop));
+  }
+  teamBackdrop.addEventListener("click", () => closeOverlay(teamModal, teamBackdrop));
 })();
 
-// === Interactive Excerpt Modal Handler (Robust Fallback) ===
-document.addEventListener("click", async (e) => {
-  const sourceEl = e.target.closest(".source-item");
-  if (!sourceEl) return;
-  
-  // Extract doc and page from dataset or fallback to parsing the source text/title
-  let doc = sourceEl.dataset.doc;
-  let page = sourceEl.dataset.page || "1";
-  
-  if (!doc) {
-    const text = sourceEl.textContent || "";
-    // Guess doc filename based on text content
-    if (text.includes("Mines Act")) doc = "Mines Act 1952.pdf";
-    else if (text.includes("Regulations")) doc = "Coal Mines Regulations 2017.pdf";
-    else doc = text.split("·")[0].trim() + ".pdf";
-  }
-
-  const modal = document.getElementById("excerpt-modal");
-  const backdrop = document.getElementById("excerpt-backdrop");
-  const titleEl = document.getElementById("excerpt-modal-title");
-  const subEl = document.getElementById("excerpt-page-sub");
-  const bodyEl = document.getElementById("excerpt-body");
-  if (!modal || !backdrop) return;
-
-  modal.hidden = false;
-  backdrop.hidden = false;
-  bodyEl.innerHTML = "<p>Loading official statutory excerpt...</p>";
+async function openExcerptModal(doc, page, fallbackTitle) {
+  if (!excerptModal || !excerptBackdrop) return;
+  excerptTitleEl.textContent = fallbackTitle || "Statutory Text Preview";
+  excerptSubEl.textContent = `Loading official excerpt · Page ${page}...`;
+  excerptBodyEl.textContent = "Loading official statutory excerpt...";
+  openOverlay(excerptModal, excerptBackdrop, closeExcerptBtn);
 
   try {
-    const res = await fetch(`/api/chunk?doc=${encodeURIComponent(doc)}&page=${encodeURIComponent(page)}`);
+    const res = await fetch(
+      `/api/chunk?doc=${encodeURIComponent(doc)}&page=${encodeURIComponent(page)}`
+    );
     if (!res.ok) throw new Error("Failed to load chunk");
     const data = await res.json();
-    titleEl.textContent = data.title;
-    subEl.textContent = `Official Government Excerpt · Page ${data.page}`;
-    bodyEl.textContent = data.text;
-  } catch (err) {
-    bodyEl.innerHTML = "<p style='color: #ef4444;'>Could not load official excerpt from database.</p>";
+    excerptTitleEl.textContent = data.title;
+    excerptSubEl.textContent = `Official Government Excerpt · Page ${data.page}`;
+    excerptBodyEl.textContent = data.text;
+  } catch {
+    excerptSubEl.textContent = "Could not load excerpt";
+    excerptBodyEl.textContent = "Could not load official excerpt from database.";
   }
-});
+}
 
-document.addEventListener("click", (e) => {
-  if (e.target.closest("#close-excerpt-btn") || e.target.id === "excerpt-backdrop") {
-    const modal = document.getElementById("excerpt-modal");
-    const backdrop = document.getElementById("excerpt-backdrop");
-    if (modal) modal.hidden = true;
-    if (backdrop) backdrop.hidden = true;
-  }
-});
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") {
-    const modal = document.getElementById("excerpt-modal");
-    const backdrop = document.getElementById("excerpt-backdrop");
-    if (modal) modal.hidden = true;
-    if (backdrop) backdrop.hidden = true;
-  }
-});
+if (closeExcerptBtn) {
+  closeExcerptBtn.addEventListener("click", () => closeOverlay(excerptModal, excerptBackdrop));
+}
+if (excerptBackdrop) {
+  excerptBackdrop.addEventListener("click", () => closeOverlay(excerptModal, excerptBackdrop));
+}

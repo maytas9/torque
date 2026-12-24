@@ -140,8 +140,21 @@ function renderLaws(laws) {
     delBtn.type = "button";
     delBtn.className = "btn btn-ghost btn-sm btn-danger-text";
     delBtn.textContent = "Delete";
+    let delTimer = null;
     delBtn.addEventListener("click", async () => {
-      if (!confirm(`Delete ${law.filename}? Remember to rebuild the index afterward.`)) return;
+      if (delBtn.dataset.armed !== "true") {
+        delBtn.dataset.armed = "true";
+        delBtn.textContent = "Confirm delete?";
+        if (delTimer) clearTimeout(delTimer);
+        delTimer = setTimeout(() => {
+          delBtn.dataset.armed = "";
+          delBtn.textContent = "Delete";
+        }, 4000);
+        return;
+      }
+      if (delTimer) clearTimeout(delTimer);
+      delBtn.disabled = true;
+      delBtn.textContent = "Deleting...";
       const res = await fetch(`/api/admin/laws/${encodeURIComponent(law.doc)}`, {
         method: "DELETE",
         headers: authHeaders(),
@@ -149,6 +162,10 @@ function renderLaws(laws) {
       if (res.ok) {
         const data = await res.json();
         renderLaws(data.laws || []);
+      } else {
+        delBtn.disabled = false;
+        delBtn.dataset.armed = "";
+        delBtn.textContent = "Delete";
       }
     });
 
@@ -212,8 +229,21 @@ uploadForm.addEventListener("submit", async (e) => {
   }
 });
 
+let rebuildArmTimer = null;
 rebuildBtn.addEventListener("click", async () => {
-  if (!confirm("Rebuild the entire vector database now? This takes 2–5 minutes on CPU.")) return;
+  if (rebuildBtn.dataset.armed !== "true") {
+    rebuildBtn.dataset.armed = "true";
+    rebuildBtn.textContent = "Confirm rebuild?";
+    if (rebuildArmTimer) clearTimeout(rebuildArmTimer);
+    rebuildArmTimer = setTimeout(() => {
+      rebuildBtn.dataset.armed = "";
+      rebuildBtn.textContent = "Rebuild Index Now";
+    }, 4000);
+    return;
+  }
+  if (rebuildArmTimer) clearTimeout(rebuildArmTimer);
+  rebuildBtn.dataset.armed = "";
+  rebuildBtn.textContent = "Rebuild Index Now";
   rebuildBtn.disabled = true;
   const res = await fetch("/api/admin/rebuild", {
     method: "POST",

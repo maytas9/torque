@@ -52,6 +52,7 @@ def ask():
     formatted_sources = [
         {
             "index": i,
+            "doc": m.get("doc", ""),
             "title": m["title"],
             "version": m.get("version", ""),
             "page": m["page_start"],
