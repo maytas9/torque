@@ -134,28 +134,39 @@ def normalize_query(question):
     return " ".join(expanded_terms)
 
 
-def retrieve(question, k_general=6, k_mining=14, per_doc=4, keep=10):
+def retrieve(question, k_general=6, k_mining=14, per_doc=4, keep=10, scope="all"):
     q = _fts_query(normalize_query(question))
     if not q or not DB_PATH.exists():
         return []
 
+    allowed = SCOPE_DOCS.get(scope)
+    core_list = [d for d in CORE if (allowed is None or d in allowed)]
     found = {}
-    placeholders = ",".join("?" for _ in CORE)
     with _connect() as conn:
-        queries = [
-            (
+        queries = []
+        if allowed is None:
+            queries.append((
                 "SELECT id, doc, title, text, version, page_start, page_end, bm25(mining_laws, 0, 0, 2.0, 1.0, 0, 0, 0) AS score "
                 "FROM mining_laws WHERE mining_laws MATCH ? ORDER BY score LIMIT ?",
                 (q, k_general),
                 1.0,
-            ),
-            (
+            ))
+        else:
+            ap = ",".join("?" for _ in allowed)
+            queries.append((
+                f"SELECT id, doc, title, text, version, page_start, page_end, bm25(mining_laws, 0, 0, 2.0, 1.0, 0, 0, 0) AS score "
+                f"FROM mining_laws WHERE mining_laws MATCH ? AND doc IN ({ap}) ORDER BY score LIMIT ?",
+                (q, *allowed, k_general + 4),
+                1.0,
+            ))
+        if core_list:
+            placeholders = ",".join("?" for _ in core_list)
+            queries.append((
                 f"SELECT id, doc, title, text, version, page_start, page_end, bm25(mining_laws, 0, 0, 2.0, 1.0, 0, 0, 0) AS score "
                 f"FROM mining_laws WHERE mining_laws MATCH ? AND doc IN ({placeholders}) ORDER BY score LIMIT ?",
-                (q, *CORE, k_mining),
-                1.35,  # Boost core mining laws (more negative = better)
-            ),
-        ]
+                (q, *core_list, k_mining),
+                1.35,
+            ))
         for sql, params, boost in queries:
             for row in conn.execute(sql, params):
                 id_ = row["id"]
@@ -566,6 +577,7 @@ def _synthesize_web_hits(question, web_hits):
         "The user's question is not covered in the local PDF index. "
         "Answer strictly from the web excerpts below, prioritizing official Indian legal sources "
         "(such as indiacode.nic.in, dgms.gov.in, mines.gov.in, and ibm.gov.in). "
+        "If an official .gov.in or .nic.in statute conflicts with a third-party blog or another sector's guideline (such as coal vs. non-coal), treat the official statute as authoritative. "
         "Cite sources inline using [1], [2], etc. "
         "Start your answer with: '*Note: Answered using online sources (not in local PDF index).*'\n\n"
         f"WEB EXCERPTS:\n{excerpts}\n\n"
@@ -644,14 +656,28 @@ def answer_with_web_grounding(question):
     return text, sources, web_hits
 
 
-def answer(question):
-    hits = retrieve(question)
+def answer(question, mode="simple", language="en", scope="all", pdf_id="", pdf_action="qa"):
+    mode = "detailed" if mode == "detailed" else "simple"
+    language = language if language in ("hi", "kn") else "en"
+    scope = scope if scope in SCOPE_DOCS else "all"
+    pdf_action = pdf_action if pdf_action in ("summarize", "compare") else "qa"
+
+    if pdf_id:
+        _prune_pdfs()
+        pdf = _uploaded_pdfs.get(pdf_id)
+        if not pdf:
+            return "Your uploaded PDF expired. Please upload it again.", [], []
+        return _answer_with_uploaded_pdf(question, pdf, pdf_action, mode, language, scope)
+
+    hits = retrieve(question, scope=scope)
     if hits:
         excerpts = "\n\n".join(
             f"[{i + 1}] {m['title']}, page {m['page_start']}:\n{d}"
             for i, (d, m, _) in enumerate(hits)
         )
-        prompt = f"{INSTRUCTIONS}\n\nEXCERPTS:\n{excerpts}\n\nQUESTION: {question}\n\nANSWER:"
+        style_rule = _style_instruction(mode, language)
+        scope_hint = f"\nScope filter active: {SCOPE_LABELS[scope]}." if scope != "all" else ""
+        prompt = f"{INSTRUCTIONS}\n- Language & clarity rule: {style_rule}{scope_hint}\n\nEXCERPTS:\n{excerpts}\n\nQUESTION: {question}\n\nANSWER:"
         text = ask_gemini(prompt)
         if not _needs_web_fallback(text):
             used = cited_numbers(text, len(hits))
@@ -662,6 +688,181 @@ def answer(question):
         return "I can only answer questions related to Indian mining laws and regulations.", [], []
 
     return answer_with_web_grounding(question)
+
+
+
+import secrets as _secrets
+from collections import OrderedDict as _OrderedDict
+
+SCOPE_DOCS = {
+    "all": None,
+    "coal": [
+        "coal_mines_regulations_2017", "mines_act_1952", "mines_rules_1955",
+        "mine_rescue_rules_1985", "mines_creche_rules_1966",
+        "mines_vocational_training_rules_1966", "explosives_rules_2008",
+        "cea_safety_regulations_2023",
+    ],
+    "metal": [
+        "metalliferous_mines_regulations_1961", "mines_act_1952", "mines_rules_1955",
+        "mine_rescue_rules_1985", "mines_creche_rules_1966",
+        "mines_vocational_training_rules_1966", "explosives_rules_2008",
+        "mmdr_act_1957", "cea_safety_regulations_2023",
+    ],
+    "oil": [
+        "oil_mines_regulations_2017", "mines_act_1952", "mines_rules_1955",
+        "mine_rescue_rules_1985", "mines_creche_rules_1966",
+        "mines_vocational_training_rules_1966", "cea_safety_regulations_2023",
+    ],
+    "osh": [
+        "osh_code_2020", "osh_wc_central_rules_2026", "mines_act_1952", "factories_act_1948",
+    ],
+}
+
+SCOPE_LABELS = {
+    "all": "All 14 Indexed Laws",
+    "coal": "Coal Mines (CMR 2017 & Core Acts)",
+    "metal": "Metalliferous Mines (MMR 1961 & Core Acts)",
+    "oil": "Oil Mines (OMR 2017 & Core Acts)",
+    "osh": "OSH Code 2020 & Central Rules",
+}
+
+_PDF_TTL = 2 * 60 * 60
+_MAX_PDFS = 40
+_uploaded_pdfs = _OrderedDict()
+
+
+def _prune_pdfs():
+    now = time.time()
+    stale = [k for k, v in _uploaded_pdfs.items() if now - v["created_at"] > _PDF_TTL]
+    for k in stale:
+        _uploaded_pdfs.pop(k, None)
+    while len(_uploaded_pdfs) > _MAX_PDFS:
+        _uploaded_pdfs.popitem(last=False)
+
+
+def save_uploaded_pdf(raw_bytes, filename):
+    from pypdf import PdfReader
+    if not isinstance(raw_bytes, (bytes, bytearray)) or not raw_bytes.startswith(b"%PDF"):
+        raise ValueError("Please upload a valid .pdf file.")
+    reader = PdfReader(io.BytesIO(raw_bytes))
+    pages = []
+    total_chars = 0
+    for idx, page in enumerate(reader.pages[:60], 1):
+        txt = re.sub(r"[ \t]+", " ", (page.extract_text() or "")).strip()
+        if not txt:
+            continue
+        if total_chars >= 120000:
+            break
+        piece = txt[:120000 - total_chars]
+        pages.append({"page": idx, "text": piece})
+        total_chars += len(piece)
+    if not pages:
+        raise ValueError("No readable text found in this PDF. Please upload a text-based PDF (not a scanned image).")
+    _prune_pdfs()
+    doc_id = _secrets.token_hex(12)
+    clean_name = os.path.basename(filename or "uploaded.pdf")[:120]
+    _uploaded_pdfs[doc_id] = {
+        "doc_id": doc_id,
+        "filename": clean_name,
+        "page_count": len(reader.pages) or len(pages),
+        "pages": pages,
+        "created_at": time.time(),
+    }
+    return {
+        "docId": doc_id,
+        "filename": clean_name,
+        "pageCount": len(reader.pages) or len(pages),
+        "chars": total_chars,
+    }
+
+
+def remove_uploaded_pdf(doc_id):
+    _uploaded_pdfs.pop(doc_id, None)
+
+
+def _style_instruction(mode, language):
+    if language == "hi":
+        return "Write your entire answer in simple, clear Hindi (Devanagari script) that a mine worker can easily read. Keep Act names, section numbers, and [n] citations accurate (Act names may stay in English/brackets for clarity)."
+    if language == "kn":
+        return "Write your entire answer in simple, clear Kannada script that a mine worker can easily read. Keep Act names, section numbers, and [n] citations accurate (Act names may stay in English/brackets for clarity)."
+    if mode == "detailed":
+        return "Use precise official legal terminology and mention exact sections, rules, and exceptions clearly (keep under ~200 words)."
+    return "Use short, simple English sentences that a mine worker can understand (keep under ~130 words)."
+
+
+def _select_pdf_pages(pdf, query, max_chars=10000):
+    tokens = [t for t in re.findall(r"[a-z0-9]+", (query or "").lower()) if t not in STOPWORDS and len(t) > 1]
+    if not tokens:
+        out, total = [], 0
+        for pg in pdf["pages"]:
+            if total + len(pg["text"]) > max_chars and out:
+                break
+            out.append(pg)
+            total += len(pg["text"])
+        return out
+    scored = []
+    for pg in pdf["pages"]:
+        low = pg["text"].lower()
+        score = sum(min(low.count(t), 5) for t in tokens)
+        scored.append((score, pg["page"], pg))
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    picked, total = [], 0
+    for score, _, pg in scored:
+        if score == 0 and picked:
+            break
+        clipped = pg["text"][:3200]
+        if total + len(clipped) > max_chars and picked:
+            break
+        picked.append({"page": pg["page"], "text": clipped})
+        total += len(clipped)
+        if len(picked) >= 5:
+            break
+    picked.sort(key=lambda x: x["page"])
+    return picked
+
+
+def _answer_with_uploaded_pdf(question, pdf, pdf_action, mode, language, scope):
+    style_rule = _style_instruction(mode, language)
+    chosen = _select_pdf_pages(pdf, "" if pdf_action == "summarize" else question, 12000 if pdf_action == "summarize" else 9000)
+    combined = [
+        (
+            p["text"],
+            {"doc": "", "isPdf": True, "title": f"Uploaded: {pdf['filename']}", "version": "Uploaded PDF", "page_start": p["page"], "page_end": p["page"]},
+            0.0,
+        )
+        for p in chosen
+    ]
+    if pdf_action in ("compare", "qa"):
+        q_search = (question + " " + " ".join(p["text"][:500] for p in chosen)[:700]) if pdf_action == "compare" else question
+        combined.extend(retrieve(q_search, k_general=4, k_mining=8, per_doc=3, keep=6, scope=scope))
+
+    excerpts = "\n\n".join(f"[{i + 1}] {m['title']}, page {m['page_start']}:\n{d}" for i, (d, m, _) in enumerate(combined))
+    if pdf_action == "summarize":
+        task = (
+            "Summarize the uploaded mining document clearly using these 4 short bold headings:\n"
+            "**What it says**\n**Who must act**\n**Deadlines & Limits**\n**Penalties**\n"
+            "(If any heading is not mentioned in the document, write 'Not specified in this PDF.')\n"
+            "Cite excerpt numbers like [1] after each fact. End with one line: This is general information, not legal advice."
+        )
+    elif pdf_action == "compare":
+        task = (
+            "Compare the uploaded PDF against the official Indian mining law excerpts below.\n"
+            "Use these 3 short bold headings:\n"
+            "**Matches official law**\n**Differences or stricter rules**\n**Points to verify**\n"
+            "Cite excerpt numbers like [1] after each point. End with one line: This is general information, not legal advice."
+        )
+    else:
+        task = (
+            "Answer the user's question using the uploaded PDF excerpts first, and cross-reference the official Indian mining law excerpts where helpful.\n"
+            "Say plainly if the PDF does not cover something.\n"
+            "Cite excerpt numbers like [1] after each fact. End with one line: This is general information, not legal advice."
+        )
+    prompt = f"You are Torque, an assistant explaining Indian mining laws and notices.\nStyle rule: {style_rule}\n{task}\n\nEXCERPTS:\n{excerpts}\n\nREQUEST: {question}\n\nANSWER:"
+    text = ask_gemini(prompt)
+    used = cited_numbers(text, len(combined))
+    indices = used or list(range(1, min(4, len(combined) + 1)))
+    sources = [(i, combined[i - 1][1], combined[i - 1][2]) for i in indices]
+    return text, sources, combined
 
 
 if __name__ == "__main__":

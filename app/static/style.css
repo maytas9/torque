@@ -1279,3 +1279,66 @@ html.dark .excerpt-body-content {
   background: rgba(255, 255, 255, 0.03);
   border-color: rgba(255, 255, 255, 0.08);
 }
+
+
+/* === Composer Tools, PDF Upload Chip & Quick Actions === */
+.composer-footer { flex-wrap: wrap; }
+.composer-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.composer-tool-btn, .composer-select {
+  height: 30px;
+  border-radius: calc(var(--radius) - 2px);
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+.composer-tool-btn { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; }
+.composer-select { padding: 0 8px; }
+.composer-tool-btn:hover, .composer-select:hover, .composer-select:focus { border-color: var(--card-edge-hover); }
+.composer-tool-btn:hover { background: var(--accent); }
+.composer-tool-btn:disabled { opacity: 0.55; pointer-events: none; }
+.pdf-chip-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+  animation: chai-pop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pdf-chip {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  padding: 4px 8px 4px 10px; border-radius: calc(var(--radius) - 2px);
+  border: 1px solid rgb(245 158 11 / 0.35); background: rgb(245 158 11 / 0.1);
+  color: var(--foreground); font-size: 0.8rem;
+}
+.pdf-chip svg { flex-shrink: 0; color: var(--highlight); }
+.pdf-chip-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+.pdf-chip-meta { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted-foreground); white-space: nowrap; }
+.pdf-chip-close {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; margin-left: 2px; border: none; border-radius: 4px;
+  background: transparent; color: var(--muted-foreground); font-size: 1rem; line-height: 1; cursor: pointer;
+}
+.pdf-chip-close:hover { color: var(--destructive); background: rgb(239 68 68 / 0.12); }
+.pdf-quick-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.pdf-action-chip {
+  height: 28px; padding: 0 10px; border-radius: calc(var(--radius) - 2px);
+  border: 1px solid var(--border); background: var(--muted); color: var(--foreground);
+  font-family: var(--font-sans); font-size: 0.75rem; font-weight: 600; cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, transform 120ms ease;
+}
+.pdf-action-chip:hover { border-color: var(--brand); background: rgb(245 158 11 / 0.14); }
+.pdf-action-chip:active { transform: scale(0.97); }
+.pdf-upload-status { font-size: 0.78rem; color: var(--muted-foreground); padding-top: 2px; }
+.pdf-upload-status.error { color: var(--destructive); }
+.msg-section-heading { font-family: var(--font-montserrat); font-size: 0.9rem; font-weight: 700; color: var(--highlight); margin-top: 4px; }
+.msg-section-heading:first-child { margin-top: 0; }
+.msg-action-btn.speaking { color: var(--highlight); border-color: rgb(245 158 11 / 0.35); background: rgb(245 158 11 / 0.12); }
+.source-pill.pdf-source { border-color: rgb(245 158 11 / 0.28); background: rgb(245 158 11 / 0.05); }
+@media (max-width: 680px) {
+  .composer-tools { width: 100%; }
+  .composer-btns { width: 100%; justify-content: flex-end; }
+  .pdf-chip-name { max-width: 150px; }
+}

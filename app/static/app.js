@@ -10,6 +10,18 @@ const clearBtn = document.getElementById("clear-btn");
 const newChatBtn = document.getElementById("new-chat-btn");
 const themeToggle = document.getElementById("theme-toggle");
 
+const pdfUploadBtn = document.getElementById("pdf-upload-btn");
+const pdfUploadInput = document.getElementById("pdf-upload-input");
+const pdfUploadStatus = document.getElementById("pdf-upload-status");
+const pdfChipBar = document.getElementById("pdf-chip-bar");
+const pdfChipName = document.getElementById("pdf-chip-name");
+const pdfChipMeta = document.getElementById("pdf-chip-meta");
+const pdfRemoveBtn = document.getElementById("pdf-remove-btn");
+const pdfSummarizeBtn = document.getElementById("pdf-summarize-btn");
+const pdfCompareBtn = document.getElementById("pdf-compare-btn");
+const scopeSelect = document.getElementById("scope-select");
+const styleSelect = document.getElementById("style-select");
+
 const historyBtn = document.getElementById("history-btn");
 const historyCount = document.getElementById("history-count");
 const historyBackdrop = document.getElementById("history-backdrop");
@@ -30,18 +42,147 @@ const excerptSubEl = document.getElementById("excerpt-page-sub");
 const excerptBodyEl = document.getElementById("excerpt-body");
 
 let lastFocusedEl = null;
+let activePdf = null;
+let activeSpeakBtn = null;
 
-window.addEventListener(
-  "scroll",
-  () => {
-    navbar.classList.toggle("scrolled", window.scrollY > 8);
-  },
-  { passive: true }
-);
+window.addEventListener("scroll", () => {
+  navbar.classList.toggle("scrolled", window.scrollY > 8);
+}, { passive: true });
 
 themeToggle.addEventListener("click", () => {
   const isDark = document.documentElement.classList.toggle("dark");
   localStorage.setItem("torque-theme", isDark ? "dark" : "light");
+});
+
+function stopSpeaking() {
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  if (activeSpeakBtn) {
+    activeSpeakBtn.textContent = "Listen";
+    activeSpeakBtn.classList.remove("speaking");
+    activeSpeakBtn = null;
+  }
+}
+
+function cleanTextForSpeech(rawText) {
+  return String(rawText || "")
+    .replace(/\[\d+(?:\s*,\s*\d+)*\]/g, "")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .replace(/^\s*[-*]\s+/gm, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function toggleSpeak(text, language, btn) {
+  if (!("speechSynthesis" in window)) return;
+  if (activeSpeakBtn === btn) { stopSpeaking(); return; }
+  stopSpeaking();
+  const utterance = new SpeechSynthesisUtterance(cleanTextForSpeech(text));
+  const targetLang = language === "hi" ? "hi-IN" : language === "kn" ? "kn-IN" : "en-IN";
+  utterance.lang = targetLang;
+  const voices = window.speechSynthesis.getVoices();
+  const matched =
+    voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase()) ||
+    voices.find((v) => v.lang.toLowerCase().startsWith(targetLang.split("-")[0]));
+  if (matched) utterance.voice = matched;
+  activeSpeakBtn = btn;
+  btn.textContent = "Stop";
+  btn.classList.add("speaking");
+  utterance.onend = () => { if (activeSpeakBtn === btn) stopSpeaking(); };
+  utterance.onerror = () => { if (activeSpeakBtn === btn) stopSpeaking(); };
+  window.speechSynthesis.speak(utterance);
+}
+
+window.addEventListener("beforeunload", stopSpeaking);
+
+function getSelectedStyle() {
+  const [mode, language] = (styleSelect ? styleSelect.value : "simple:en").split(":");
+  return { mode: mode || "simple", language: language || "en" };
+}
+
+function getSelectedScope() {
+  return scopeSelect ? scopeSelect.value : "all";
+}
+
+function setPdfStatus(msg, isError = false) {
+  if (!pdfUploadStatus) return;
+  if (!msg) {
+    pdfUploadStatus.hidden = true;
+    pdfUploadStatus.textContent = "";
+    pdfUploadStatus.className = "pdf-upload-status";
+    return;
+  }
+  pdfUploadStatus.hidden = false;
+  pdfUploadStatus.textContent = msg;
+  pdfUploadStatus.className = isError ? "pdf-upload-status error" : "pdf-upload-status";
+}
+
+function renderActivePdfChip() {
+  if (!pdfChipBar) return;
+  if (!activePdf) {
+    pdfChipBar.hidden = true;
+    input.placeholder = "Ask a question or upload a PDF notice (e.g. What are the daily working hour limits above and below ground?)";
+    return;
+  }
+  pdfChipName.textContent = activePdf.filename;
+  pdfChipMeta.textContent = `${activePdf.pageCount} page${activePdf.pageCount === 1 ? "" : "s"}`;
+  pdfChipBar.hidden = false;
+  input.placeholder = `Ask a doubt about ${activePdf.filename}, or click Summarize simply...`;
+}
+
+async function clearActivePdf(notifyServer = true) {
+  const prevId = activePdf?.docId;
+  activePdf = null;
+  if (pdfUploadInput) pdfUploadInput.value = "";
+  renderActivePdfChip();
+  setPdfStatus("");
+  if (notifyServer && prevId) {
+    fetch(`/api/upload-pdf/${encodeURIComponent(prevId)}`, { method: "DELETE" }).catch(() => {});
+  }
+}
+
+if (pdfUploadBtn && pdfUploadInput) {
+  pdfUploadBtn.addEventListener("click", () => pdfUploadInput.click());
+  pdfUploadInput.addEventListener("change", async () => {
+    const file = pdfUploadInput.files && pdfUploadInput.files[0];
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
+      setPdfStatus("Please choose a valid .pdf file.", true);
+      return;
+    }
+    pdfUploadBtn.disabled = true;
+    setPdfStatus(`Reading ${file.name}...`);
+    const fd = new FormData();
+    fd.append("file", file);
+    try {
+      const res = await fetch("/api/upload-pdf", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        setPdfStatus(data.error || "Could not read this PDF.", true);
+      } else {
+        if (activePdf?.docId) {
+          fetch(`/api/upload-pdf/${encodeURIComponent(activePdf.docId)}`, { method: "DELETE" }).catch(() => {});
+        }
+        activePdf = { docId: data.docId, filename: data.filename, pageCount: data.pageCount };
+        renderActivePdfChip();
+        setPdfStatus("");
+        input.focus();
+      }
+    } catch {
+      setPdfStatus("Upload failed. Please try again.", true);
+    } finally {
+      pdfUploadBtn.disabled = false;
+      pdfUploadInput.value = "";
+    }
+  });
+}
+
+if (pdfRemoveBtn) pdfRemoveBtn.addEventListener("click", () => clearActivePdf(true));
+if (pdfSummarizeBtn) pdfSummarizeBtn.addEventListener("click", () => {
+  if (activePdf) submitQuestion(`Summarize ${activePdf.filename} in simple terms`, "summarize");
+});
+if (pdfCompareBtn) pdfCompareBtn.addEventListener("click", () => {
+  if (activePdf) submitQuestion(`Compare ${activePdf.filename} with official Indian mining laws`, "compare");
 });
 
 function openOverlay(panel, backdrop, focusTarget) {
@@ -49,13 +190,11 @@ function openOverlay(panel, backdrop, focusTarget) {
   lastFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   backdrop.hidden = false;
   panel.hidden = false;
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      backdrop.classList.add("is-open");
-      panel.classList.add("is-open");
-      if (focusTarget) focusTarget.focus();
-    });
-  });
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    backdrop.classList.add("is-open");
+    panel.classList.add("is-open");
+    if (focusTarget) focusTarget.focus();
+  }));
 }
 
 function closeOverlay(panel, backdrop) {
@@ -74,16 +213,13 @@ function closeOverlay(panel, backdrop) {
 
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  if (excerptModal && !excerptModal.hidden) {
-    closeOverlay(excerptModal, excerptBackdrop);
-  } else if (teamModal && !teamModal.hidden) {
-    closeOverlay(teamModal, teamBackdrop);
-  } else if (historyDrawer && !historyDrawer.hidden) {
-    closeOverlay(historyDrawer, historyBackdrop);
-  }
+  if (excerptModal && !excerptModal.hidden) closeOverlay(excerptModal, excerptBackdrop);
+  else if (teamModal && !teamModal.hidden) closeOverlay(teamModal, teamBackdrop);
+  else if (historyDrawer && !historyDrawer.hidden) closeOverlay(historyDrawer, historyBackdrop);
 });
 
 function resetChat() {
+  stopSpeaking();
   chatThread.innerHTML = "";
   chatThread.hidden = true;
   landingBlocks.hidden = false;
@@ -92,6 +228,7 @@ function resetChat() {
   clearBtn.hidden = true;
   input.value = "";
   input.style.height = "auto";
+  clearActivePdf(true);
   input.focus();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -129,20 +266,16 @@ input.addEventListener("keydown", (e) => {
 form.addEventListener("submit", (e) => {
   e.preventDefault();
   const q = input.value.trim();
-  if (q) submitQuestion(q);
+  if (q) submitQuestion(q, activePdf ? "qa" : "");
 });
 
 function appendInlineFormatted(parent, text, sourceMap, cardEl) {
   const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|\[\d+(?:\s*,\s*\d+)*\])/g;
   let lastIndex = 0;
   let match;
-
   while ((match = pattern.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      parent.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
-    }
+    if (match.index > lastIndex) parent.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
     const token = match[0];
-
     if (token.startsWith("**") && token.endsWith("**")) {
       const strong = document.createElement("strong");
       strong.textContent = token.slice(2, -2);
@@ -152,22 +285,13 @@ function appendInlineFormatted(parent, text, sourceMap, cardEl) {
       em.textContent = token.slice(1, -1);
       parent.appendChild(em);
     } else if (token.startsWith("[") && token.endsWith("]")) {
-      const nums = token
-        .slice(1, -1)
-        .split(",")
-        .map((s) => Number.parseInt(s.trim(), 10))
-        .filter((n) => !Number.isNaN(n));
-
-      const hasKnown = nums.some((n) => sourceMap.has(n));
-      if (!hasKnown) {
+      const nums = token.slice(1, -1).split(",").map((s) => Number.parseInt(s.trim(), 10)).filter((n) => !Number.isNaN(n));
+      if (!nums.some((n) => sourceMap.has(n))) {
         parent.appendChild(document.createTextNode(token));
       } else {
         nums.forEach((n) => {
           const src = sourceMap.get(n);
-          if (!src) {
-            parent.appendChild(document.createTextNode(`[${n}]`));
-            return;
-          }
+          if (!src) { parent.appendChild(document.createTextNode(`[${n}]`)); return; }
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "inline-cite";
@@ -183,7 +307,7 @@ function appendInlineFormatted(parent, text, sourceMap, cardEl) {
             if (src.version && /^https?:\/\//i.test(src.version)) {
               const link = pill?.querySelector("a");
               if (link) link.focus();
-            } else if (src.doc || src.title) {
+            } else if (!src.isPdf && (src.doc || src.title)) {
               openExcerptModal(src.doc || src.title, src.page || "1", src.title);
             }
           });
@@ -191,31 +315,18 @@ function appendInlineFormatted(parent, text, sourceMap, cardEl) {
         });
       }
     }
-
     lastIndex = pattern.lastIndex;
   }
-
-  if (lastIndex < text.length) {
-    parent.appendChild(document.createTextNode(text.slice(lastIndex)));
-  }
+  if (lastIndex < text.length) parent.appendChild(document.createTextNode(text.slice(lastIndex)));
 }
 
 function renderFormattedBody(container, rawText, sources, cardEl) {
   const sourceMap = new Map();
-  if (Array.isArray(sources)) {
-    sources.forEach((s) => sourceMap.set(Number(s.index), s));
-  }
-
-  const lines = String(rawText || "").split(/\r?\n/);
+  if (Array.isArray(sources)) sources.forEach((s) => sourceMap.set(Number(s.index), s));
   let listEl = null;
-
-  lines.forEach((line) => {
+  String(rawText || "").split(/\r?\n/).forEach((line) => {
     const trimmed = line.trim();
-    if (!trimmed) {
-      listEl = null;
-      return;
-    }
-
+    if (!trimmed) { listEl = null; return; }
     if (/^\*Note:.*\*$/i.test(trimmed)) {
       listEl = null;
       const note = document.createElement("div");
@@ -224,7 +335,15 @@ function renderFormattedBody(container, rawText, sources, cardEl) {
       container.appendChild(note);
       return;
     }
-
+    const headingMatch = trimmed.match(/^(?:#{1,3}\s+(.+)|\*\*([^*]+)\*\*:?)$/);
+    if (headingMatch) {
+      listEl = null;
+      const h = document.createElement("div");
+      h.className = "msg-section-heading";
+      h.textContent = (headingMatch[1] || headingMatch[2]).trim();
+      container.appendChild(h);
+      return;
+    }
     const bulletMatch = trimmed.match(/^[-*]\s+(.+)$/);
     if (bulletMatch) {
       if (!listEl) {
@@ -237,7 +356,6 @@ function renderFormattedBody(container, rawText, sources, cardEl) {
       listEl.appendChild(li);
       return;
     }
-
     listEl = null;
     const p = document.createElement("p");
     appendInlineFormatted(p, trimmed, sourceMap, cardEl);
@@ -248,47 +366,40 @@ function renderFormattedBody(container, rawText, sources, cardEl) {
 function appendUserCard(text) {
   const card = document.createElement("article");
   card.className = "card-chai msg-card user";
-
   const head = document.createElement("div");
   head.className = "msg-head";
   const role = document.createElement("span");
   role.className = "msg-role";
   role.textContent = "Your Question";
   head.appendChild(role);
-
   const body = document.createElement("div");
   body.className = "msg-body";
   const p = document.createElement("p");
   p.textContent = text;
   body.appendChild(p);
-
   card.append(head, body);
   chatThread.appendChild(card);
   card.scrollIntoView({ behavior: "smooth", block: "end" });
 }
 
-function appendThinkingCard() {
+function appendThinkingCard(statusText) {
   const card = document.createElement("article");
   card.className = "card-chai msg-card";
-
   const head = document.createElement("div");
   head.className = "msg-head";
   const role = document.createElement("span");
   role.className = "msg-role torque";
   role.textContent = "Torque";
   head.appendChild(role);
-
   const wrap = document.createElement("div");
   wrap.className = "thinking-wrap";
-
   const row = document.createElement("div");
   row.className = "thinking-row";
   const spinner = document.createElement("span");
   spinner.className = "spinner";
   const label = document.createElement("span");
-  label.textContent = "Searching 4,706 indexed Indian mining law excerpts...";
+  label.textContent = statusText || "Searching 4,706 indexed Indian mining law excerpts...";
   row.append(spinner, label);
-
   const skeleton = document.createElement("div");
   skeleton.className = "skeleton-lines";
   ["w-92", "w-78", "w-54"].forEach((w) => {
@@ -296,7 +407,6 @@ function appendThinkingCard() {
     bar.className = `skeleton-bar ${w}`;
     skeleton.appendChild(bar);
   });
-
   wrap.append(row, skeleton);
   card.append(head, wrap);
   chatThread.appendChild(card);
@@ -305,28 +415,28 @@ function appendThinkingCard() {
 }
 
 async function copyText(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
+  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
 
-function fillBotCard(card, answerText, sources, isError = false, retryQuestion = "") {
+function fillBotCard(card, answerText, sources, isError = false, retryQuestion = "", language = "en", retryAction = "") {
   card.innerHTML = "";
-
   const head = document.createElement("div");
   head.className = "msg-head";
-
   const role = document.createElement("span");
   role.className = "msg-role torque";
   role.textContent = "Torque";
-
   const actions = document.createElement("div");
   actions.className = "msg-actions";
 
   if (!isError && answerText) {
+    if ("speechSynthesis" in window) {
+      const listenBtn = document.createElement("button");
+      listenBtn.type = "button";
+      listenBtn.className = "msg-action-btn";
+      listenBtn.textContent = "Listen";
+      listenBtn.addEventListener("click", () => toggleSpeak(answerText, language, listenBtn));
+      actions.appendChild(listenBtn);
+    }
     const copyBtn = document.createElement("button");
     copyBtn.type = "button";
     copyBtn.className = "msg-action-btn";
@@ -335,10 +445,7 @@ function fillBotCard(card, answerText, sources, isError = false, retryQuestion =
       const ok = await copyText(answerText);
       copyBtn.textContent = ok ? "Copied" : "Copy failed";
       copyBtn.classList.toggle("copied", ok);
-      setTimeout(() => {
-        copyBtn.textContent = "Copy";
-        copyBtn.classList.remove("copied");
-      }, 1800);
+      setTimeout(() => { copyBtn.textContent = "Copy"; copyBtn.classList.remove("copied"); }, 1800);
     });
     actions.appendChild(copyBtn);
   }
@@ -348,14 +455,11 @@ function fillBotCard(card, answerText, sources, isError = false, retryQuestion =
     retryBtn.type = "button";
     retryBtn.className = "msg-action-btn";
     retryBtn.textContent = "Retry";
-    retryBtn.addEventListener("click", () => {
-      submitQuestion(retryQuestion);
-    });
+    retryBtn.addEventListener("click", () => submitQuestion(retryQuestion, retryAction));
     actions.appendChild(retryBtn);
   }
 
   head.append(role, actions);
-
   const body = document.createElement("div");
   body.className = isError ? "msg-body error" : "msg-body";
   if (isError) {
@@ -365,33 +469,26 @@ function fillBotCard(card, answerText, sources, isError = false, retryQuestion =
   } else {
     renderFormattedBody(body, answerText, sources, card);
   }
-
   card.append(head, body);
 
   if (!isError && Array.isArray(sources) && sources.length > 0) {
     const box = document.createElement("div");
     box.className = "sources-box";
-
     const title = document.createElement("div");
     title.className = "sources-title";
     title.textContent = "Sources cited";
-
     const list = document.createElement("ul");
     list.className = "source-list";
-
     sources.forEach((s) => {
       const li = document.createElement("li");
       li.dataset.sourceIndex = String(s.index);
-
       const isWebUrl = Boolean(s.version && /^https?:\/\//i.test(s.version));
       const isWeb = isWebUrl || s.page === "Web";
-
-      li.className = isWeb ? "source-pill" : "source-pill clickable-source";
-
+      const isPdf = Boolean(s.isPdf || s.version === "Uploaded PDF");
+      li.className = isPdf ? "source-pill pdf-source" : isWeb ? "source-pill" : "source-pill clickable-source";
       const num = document.createElement("span");
       num.className = "source-num";
       num.textContent = `[${s.index}]`;
-
       const name = document.createElement(isWebUrl ? "a" : "span");
       name.className = "source-name";
       name.textContent = s.title;
@@ -403,16 +500,11 @@ function fillBotCard(card, answerText, sources, isError = false, retryQuestion =
         name.style.textDecoration = "underline";
         name.style.textUnderlineOffset = "2px";
       }
-
       const meta = document.createElement("span");
       meta.className = "source-meta";
       const parts = [];
       if (isWebUrl) {
-        try {
-          parts.push(new URL(s.version).hostname.replace(/^www\./, ""));
-        } catch {
-          parts.push("Online link");
-        }
+        try { parts.push(new URL(s.version).hostname.replace(/^www\./, "")); } catch { parts.push("Online link"); }
         parts.push("Online source");
       } else if (isWeb) {
         parts.push("Online source");
@@ -421,115 +513,93 @@ function fillBotCard(card, answerText, sources, isError = false, retryQuestion =
         if (s.page) parts.push(`p. ${s.page}`);
       }
       meta.textContent = parts.join(" · ");
-
       li.append(num, name, meta);
-
-      if (!isWeb) {
+      if (!isWeb && !isPdf) {
         li.setAttribute("role", "button");
         li.setAttribute("tabindex", "0");
         li.dataset.doc = s.doc || "";
         li.dataset.page = String(s.page || "1");
-
         const cue = document.createElement("span");
         cue.className = "source-view-cue";
         cue.textContent = "View text →";
         li.appendChild(cue);
-
         const open = () => openExcerptModal(s.doc || s.title, s.page || "1", s.title);
         li.addEventListener("click", open);
         li.addEventListener("keydown", (e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            open();
-          }
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); }
         });
       }
-
       list.appendChild(li);
     });
-
     box.append(title, list);
     card.appendChild(box);
   }
-
   card.scrollIntoView({ behavior: "smooth", block: "end" });
 }
 
-async function submitQuestion(question) {
+async function submitQuestion(question, pdfAction = "") {
+  stopSpeaking();
   enterChatMode();
   input.value = "";
   input.style.height = "auto";
   sendBtn.disabled = true;
-
+  const { mode, language } = getSelectedStyle();
+  const scope = getSelectedScope();
+  const statusText = activePdf
+    ? pdfAction === "summarize"
+      ? `Simplifying ${activePdf.filename}...`
+      : pdfAction === "compare"
+        ? `Comparing ${activePdf.filename} against official mining laws...`
+        : `Reading ${activePdf.filename} and official mining laws...`
+    : scope !== "all"
+      ? "Searching selected mining law scope..."
+      : "Searching 4,706 indexed Indian mining law excerpts...";
   appendUserCard(question);
-  const botCard = appendThinkingCard();
-
+  const botCard = appendThinkingCard(statusText);
   try {
     const res = await fetch("/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({
+        question,
+        mode,
+        language,
+        scope,
+        ...(activePdf ? { pdfId: activePdf.docId, pdfAction: pdfAction || "qa" } : {}),
+      }),
     });
     const data = await res.json();
-    if (!res.ok) {
-      fillBotCard(botCard, data.error || "Request failed.", [], true, question);
-    } else {
-      fillBotCard(botCard, data.answer, data.sources || []);
-      loadHistory();
-    }
+    if (!res.ok) fillBotCard(botCard, data.error || "Request failed.", [], true, question, language, pdfAction);
+    else { fillBotCard(botCard, data.answer, data.sources || [], false, "", data.language || language); loadHistory(); }
   } catch {
-    fillBotCard(
-      botCard,
-      "Torque is temporarily unavailable — please wait a moment and try again.",
-      [],
-      true,
-      question
-    );
+    fillBotCard(botCard, "Torque is temporarily unavailable — please wait a moment and try again.", [], true, question, language, pdfAction);
   } finally {
     sendBtn.disabled = false;
     input.focus();
   }
 }
 
-function openDrawer() {
-  openOverlay(historyDrawer, historyBackdrop, closeDrawerBtn);
-  loadHistory();
-}
-
-function closeDrawer() {
-  closeOverlay(historyDrawer, historyBackdrop);
-}
-
+function openDrawer() { openOverlay(historyDrawer, historyBackdrop, closeDrawerBtn); loadHistory(); }
+function closeDrawer() { closeOverlay(historyDrawer, historyBackdrop); }
 historyBtn.addEventListener("click", openDrawer);
 closeDrawerBtn.addEventListener("click", closeDrawer);
 historyBackdrop.addEventListener("click", closeDrawer);
-
-clearHistoryBtn.addEventListener("click", async () => {
-  await fetch("/history", { method: "DELETE" });
-  loadHistory();
-});
+clearHistoryBtn.addEventListener("click", async () => { await fetch("/history", { method: "DELETE" }); loadHistory(); });
 
 function formatTimestamp(iso) {
-  try {
-    return new Date(iso).toLocaleString(undefined, {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch {
-    return iso;
-  }
+  try { return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); }
+  catch { return iso; }
 }
 
 function openHistoryEntry(item) {
+  stopSpeaking();
   enterChatMode();
   chatThread.innerHTML = "";
   appendUserCard(item.question);
   const botCard = document.createElement("article");
   botCard.className = "card-chai msg-card";
   chatThread.appendChild(botCard);
-  fillBotCard(botCard, item.answer, item.sources || []);
+  fillBotCard(botCard, item.answer, item.sources || [], false, "", item.language || "en");
   closeDrawer();
 }
 
@@ -538,11 +608,9 @@ async function loadHistory() {
     const res = await fetch("/history");
     const data = await res.json();
     const items = data.items || [];
-
     historyCount.textContent = String(items.length);
     historyCount.hidden = items.length === 0;
     clearHistoryBtn.hidden = items.length === 0;
-
     historyList.innerHTML = "";
     if (items.length === 0) {
       const empty = document.createElement("p");
@@ -551,38 +619,28 @@ async function loadHistory() {
       historyList.appendChild(empty);
       return;
     }
-
     items.forEach((item) => {
       const row = document.createElement("div");
       row.className = "card-chai history-item";
-
       const openBtn = document.createElement("button");
       openBtn.type = "button";
       openBtn.className = "history-open";
       openBtn.addEventListener("click", () => openHistoryEntry(item));
-
       const q = document.createElement("span");
       q.className = "history-q";
       q.textContent = item.question;
-
       const meta = document.createElement("span");
       meta.className = "history-meta";
       const srcCount = (item.sources || []).length;
       meta.textContent = `${formatTimestamp(item.created_at)} · ${srcCount} source${srcCount === 1 ? "" : "s"}`;
-
       openBtn.append(q, meta);
-
       const delBtn = document.createElement("button");
       delBtn.type = "button";
       delBtn.className = "history-del";
       delBtn.title = "Delete entry";
       delBtn.setAttribute("aria-label", "Delete history entry");
       delBtn.textContent = "×";
-      delBtn.addEventListener("click", async () => {
-        await fetch(`/history/${item.id}`, { method: "DELETE" });
-        loadHistory();
-      });
-
+      delBtn.addEventListener("click", async () => { await fetch(`/history/${item.id}`, { method: "DELETE" }); loadHistory(); });
       row.append(openBtn, delBtn);
       historyList.appendChild(row);
     });
@@ -594,18 +652,10 @@ async function loadHistory() {
 loadHistory();
 
 (function () {
-  const triggers = [
-    document.getElementById("team-btn"),
-    ...document.querySelectorAll(".team-trigger"),
-  ].filter(Boolean);
-
+  const triggers = [document.getElementById("team-btn"), ...document.querySelectorAll(".team-trigger")].filter(Boolean);
   if (!teamModal || !teamBackdrop) return;
-  triggers.forEach((el) =>
-    el.addEventListener("click", () => openOverlay(teamModal, teamBackdrop, closeTeamBtn))
-  );
-  if (closeTeamBtn) {
-    closeTeamBtn.addEventListener("click", () => closeOverlay(teamModal, teamBackdrop));
-  }
+  triggers.forEach((el) => el.addEventListener("click", () => openOverlay(teamModal, teamBackdrop, closeTeamBtn)));
+  if (closeTeamBtn) closeTeamBtn.addEventListener("click", () => closeOverlay(teamModal, teamBackdrop));
   teamBackdrop.addEventListener("click", () => closeOverlay(teamModal, teamBackdrop));
 })();
 
@@ -615,11 +665,8 @@ async function openExcerptModal(doc, page, fallbackTitle) {
   excerptSubEl.textContent = `Loading official excerpt · Page ${page}...`;
   excerptBodyEl.textContent = "Loading official statutory excerpt...";
   openOverlay(excerptModal, excerptBackdrop, closeExcerptBtn);
-
   try {
-    const res = await fetch(
-      `/api/chunk?doc=${encodeURIComponent(doc)}&page=${encodeURIComponent(page)}`
-    );
+    const res = await fetch(`/api/chunk?doc=${encodeURIComponent(doc)}&page=${encodeURIComponent(page)}`);
     if (!res.ok) throw new Error("Failed to load chunk");
     const data = await res.json();
     excerptTitleEl.textContent = data.title;
@@ -631,9 +678,5 @@ async function openExcerptModal(doc, page, fallbackTitle) {
   }
 }
 
-if (closeExcerptBtn) {
-  closeExcerptBtn.addEventListener("click", () => closeOverlay(excerptModal, excerptBackdrop));
-}
-if (excerptBackdrop) {
-  excerptBackdrop.addEventListener("click", () => closeOverlay(excerptModal, excerptBackdrop));
-}
+if (closeExcerptBtn) closeExcerptBtn.addEventListener("click", () => closeOverlay(excerptModal, excerptBackdrop));
+if (excerptBackdrop) excerptBackdrop.addEventListener("click", () => closeOverlay(excerptModal, excerptBackdrop));

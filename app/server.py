@@ -9,7 +9,7 @@ from app.admin import (
     save_law_pdf,
     start_rebuild,
 )
-from app.ask import answer, get_chunk_count, reload_collection
+from app.ask import answer, get_chunk_count, reload_collection, remove_uploaded_pdf, save_uploaded_pdf
 from app.db import clear_entries, delete_entry, init_db, list_entries, save_entry
 
 load_dotenv(".env")
@@ -41,6 +41,31 @@ def health():
     return jsonify({"status": "ok"})
 
 
+@app.post("/api/upload-pdf")
+def upload_session_pdf():
+    file = request.files.get("file")
+    if not file or not file.filename:
+        return jsonify({"error": "Please select a PDF file."}), 400
+    if not file.filename.lower().endswith(".pdf"):
+        return jsonify({"error": "Only .pdf files are allowed."}), 400
+    raw = file.read(10 * 1024 * 1024 + 1)
+    if len(raw) > 10 * 1024 * 1024:
+        return jsonify({"error": "PDF must be 10 MB or smaller."}), 400
+    try:
+        info = save_uploaded_pdf(raw, file.filename)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    except Exception:
+        return jsonify({"error": "Could not read this PDF file. Please try another PDF."}), 400
+    return jsonify(info)
+
+
+@app.delete("/api/upload-pdf/<doc_id>")
+def delete_session_pdf(doc_id):
+    remove_uploaded_pdf(doc_id)
+    return jsonify({"removed": True})
+
+
 @app.post("/ask")
 def ask():
     data = request.get_json(silent=True) or {}
@@ -48,11 +73,20 @@ def ask():
     if not question:
         return jsonify({"error": "Please provide a non-empty 'question'."}), 400
 
-    text, sources, _ = answer(question)
+    mode = (data.get("mode") or "simple").strip()
+    language = (data.get("language") or "en").strip()
+    scope = (data.get("scope") or "all").strip()
+    pdf_id = (data.get("pdfId") or "").strip()
+    pdf_action = (data.get("pdfAction") or "qa").strip()
+
+    text, sources, _ = answer(
+        question, mode=mode, language=language, scope=scope, pdf_id=pdf_id, pdf_action=pdf_action
+    )
     formatted_sources = [
         {
             "index": i,
             "doc": m.get("doc", ""),
+            "isPdf": bool(m.get("isPdf")),
             "title": m["title"],
             "version": m.get("version", ""),
             "page": m["page_start"],
@@ -60,7 +94,7 @@ def ask():
         for i, m, _ in sources
     ]
     entry_id = save_entry(question, text, formatted_sources)
-    return jsonify({"id": entry_id, "answer": text, "sources": formatted_sources})
+    return jsonify({"id": entry_id, "answer": text, "sources": formatted_sources, "language": language})
 
 
 @app.get("/history")
