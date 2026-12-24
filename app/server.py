@@ -255,5 +255,25 @@ def api_get_chunk():
     })
 
 
+@app.after_request
+def _tq_attach_followups(response):
+    try:
+        if request.path == "/ask" and request.method == "POST" and response.status_code == 200:
+            data = response.get_json(silent=True)
+            if isinstance(data, dict) and "followups" not in data and data.get("answer") and data.get("sources"):
+                req_body = request.get_json(silent=True) or {}
+                q = str(req_body.get("question") or "").strip()
+                lang = str(data.get("language") or req_body.get("language") or "en")
+                if q:
+                    import json as _tq_json
+                    fups = _tq_ask_mod().generate_followups(q, data["answer"], lang)
+                    data["followups"] = fups
+                    response.set_data(_tq_json.dumps(data))
+                    response.headers["Content-Length"] = str(len(response.get_data()))
+    except Exception:
+        pass
+    return response
+
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=False)
