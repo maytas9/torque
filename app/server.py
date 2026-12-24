@@ -219,8 +219,6 @@ def api_tts():
         return jsonify({"error": f"Could not generate natural audio: {e}"}), 502
 
 
-if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=False)
 
 @app.route("/api/chunk")
 def api_get_chunk():
@@ -246,3 +244,7 @@ def api_get_chunk():
         "page": row["page_start"],
         "text": row["text"]
     })
+
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=5000, debug=False)

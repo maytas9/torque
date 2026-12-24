@@ -904,7 +904,7 @@ def list_laws():
             """
             SELECT doc, title, version, COUNT(*) AS chunks,
                    COALESCE(SUM(LENGTH(text)), 0) AS bytes
-            FROM chunks
+            FROM mining_laws
             GROUP BY doc, title, version
             ORDER BY title COLLATE NOCASE ASC
             """
@@ -938,11 +938,10 @@ def search_chunks(query, doc_filter="", limit=15):
         if doc_filter:
             rows = conn.execute(
                 """
-                SELECT c.doc, c.title, c.version, c.page_start, c.text
-                FROM chunks_fts f
-                JOIN chunks c ON c.rowid = f.rowid
-                WHERE chunks_fts MATCH ? AND c.doc = ?
-                ORDER BY bm25(chunks_fts)
+                SELECT doc, title, version, page_start, text
+                FROM mining_laws
+                WHERE mining_laws MATCH ? AND doc = ?
+                ORDER BY bm25(mining_laws)
                 LIMIT ?
                 """,
                 (fts_q, doc_filter, int(limit)),
@@ -950,11 +949,10 @@ def search_chunks(query, doc_filter="", limit=15):
         else:
             rows = conn.execute(
                 """
-                SELECT c.doc, c.title, c.version, c.page_start, c.text
-                FROM chunks_fts f
-                JOIN chunks c ON c.rowid = f.rowid
-                WHERE chunks_fts MATCH ?
-                ORDER BY bm25(chunks_fts)
+                SELECT doc, title, version, page_start, text
+                FROM mining_laws
+                WHERE mining_laws MATCH ?
+                ORDER BY bm25(mining_laws)
                 LIMIT ?
                 """,
                 (fts_q, int(limit)),
@@ -1067,7 +1065,7 @@ def _pcm_to_wav(pcm_bytes, sample_rate=24000, channels=1, sampwidth=2):
     return buf.getvalue()
 
 
-def _clean_for_tts(raw_text):
+def _clean_for_tts(raw_text, max_chars=1400):
     t = str(raw_text or "")
     t = _re.sub(r"\[\d+(?:\s*,\s*\d+)*\]", "", t)
     t = _re.sub(r"https?://\S+", "", t)
@@ -1076,29 +1074,36 @@ def _clean_for_tts(raw_text):
     t = _re.sub(r"^#{1,4}\s+", "", t, flags=_re.MULTILINE)
     t = _re.sub(r"^\s*[-*•]\s+", "", t, flags=_re.MULTILINE)
     t = _re.sub(r"\s+", " ", t).strip()
-    return t[:3500]
+    if len(t) <= max_chars:
+        return t
+    cut = t[:max_chars]
+    last_end = max(cut.rfind("."), cut.rfind("।"), cut.rfind("?"), cut.rfind("!"))
+    return cut[: last_end + 1].strip() if last_end > 300 else cut.strip()
+
+
+_TTS_PREF = None
 
 
 def synthesize_speech(raw_text, language="en"):
+    global _TTS_PREF
     api_key = _os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is not configured on the server.")
-    cleaned = _clean_for_tts(raw_text)
+    cleaned = _clean_for_tts(raw_text, max_chars=1400)
     if not cleaned:
         raise ValueError("No readable text provided.")
 
     lang = str(language or "en").lower()
     lang_tag = "hi-IN" if lang == "hi" else "kn-IN" if lang == "kn" else "en-IN"
     style = (
-        "Natural, warm, clear Indian Hindi speaker reading helpful guidance smoothly at a comfortable pace."
+        "Natural, warm, clear Indian Hindi speaker reading helpful guidance smoothly."
         if lang == "hi"
-        else "Natural, warm, clear Indian Kannada speaker reading helpful guidance smoothly at a comfortable pace."
+        else "Natural, warm, clear Indian Kannada speaker reading helpful guidance smoothly."
         if lang == "kn"
-        else "Natural, warm, clear Indian English speaker reading helpful guidance smoothly and conversationally at a comfortable pace."
+        else "Natural, warm, clear Indian English speaker reading helpful guidance smoothly."
     )
 
-    # Primary: Gemini 3.8 Flash Lite TTS via v1beta/interactions (returns complete WAV)
-    try:
+    def _try_interactions():
         payload = {
             "model": "gemini-3.8-flash-lite-tts",
             "input": [
@@ -1118,44 +1123,57 @@ def synthesize_speech(raw_text, language="en"):
             headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
             method="POST",
         )
-        with _urlreq.urlopen(req, timeout=45) as resp:
+        with _urlreq.urlopen(req, timeout=10) as resp:
             data = _json.loads(resp.read().decode("utf-8"))
         out_audio = data.get("output_audio") or {}
-        if out_audio.get("data"):
-            return _b64.b64decode(out_audio["data"])
-    except Exception:
-        pass
+        if not out_audio.get("data"):
+            raise RuntimeError("Interactions TTS returned no audio.")
+        return _b64.b64decode(out_audio["data"])
 
-    # Fallback: gemini-2.5-flash-preview-tts via generateContent (returns raw PCM L16)
-    fb_prompt = f"Read this aloud naturally in {lang_tag} with a warm, clear human voice (no intro):\n\n{cleaned}"
-    fb_payload = {
-        "contents": [{"parts": [{"text": fb_prompt}]}],
-        "generationConfig": {
-            "responseModalities": ["AUDIO"],
-            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Kore"}}},
-        },
-    }
-    fb_req = _urlreq.Request(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent",
-        data=_json.dumps(fb_payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
-        method="POST",
-    )
-    try:
-        with _urlreq.urlopen(fb_req, timeout=45) as resp:
+    def _try_generate_content():
+        fb_prompt = f"Read this aloud naturally in {lang_tag} with a warm, clear human voice (no intro, just read the text):\n\n{cleaned}"
+        fb_payload = {
+            "contents": [{"parts": [{"text": fb_prompt}]}],
+            "generationConfig": {
+                "responseModalities": ["AUDIO"],
+                "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Kore"}}},
+            },
+        }
+        fb_req = _urlreq.Request(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent",
+            data=_json.dumps(fb_payload).encode("utf-8"),
+            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+            method="POST",
+        )
+        with _urlreq.urlopen(fb_req, timeout=18) as resp:
             data = _json.loads(resp.read().decode("utf-8"))
-    except _urlerr.HTTPError as e:
-        detail = e.read().decode("utf-8", errors="ignore")[:240]
-        raise RuntimeError(f"TTS request failed ({e.code}): {detail}") from e
+        parts = (((data.get("candidates") or [{}])[0]).get("content") or {}).get("parts") or []
+        for p in parts:
+            inline = p.get("inlineData") or {}
+            if inline.get("data"):
+                raw = _b64.b64decode(inline["data"])
+                mime = str(inline.get("mimeType") or "").lower()
+                if "wav" in mime or raw[:4] == b"RIFF":
+                    return raw
+                return _pcm_to_wav(raw, 24000, 1, 2)
+        raise RuntimeError("TTS model returned no audio.")
 
-    parts = (((data.get("candidates") or [{}])[0]).get("content") or {}).get("parts") or []
-    for p in parts:
-        inline = p.get("inlineData") or {}
-        if inline.get("data"):
-            raw = _b64.b64decode(inline["data"])
-            mime = str(inline.get("mimeType") or "").lower()
-            if "wav" in mime or raw[:4] == b"RIFF":
-                return raw
-            return _pcm_to_wav(raw, 24000, 1, 2)
-    raise RuntimeError("Voice model returned no audio.")
+    order = (
+        [("generateContent", _try_generate_content), ("interactions", _try_interactions)]
+        if _TTS_PREF == "generateContent"
+        else [("interactions", _try_interactions), ("generateContent", _try_generate_content)]
+    )
+    last_err = None
+    for name, fn in order:
+        try:
+            audio_bytes = fn()
+            _TTS_PREF = name
+            return audio_bytes
+        except _urlerr.HTTPError as e:
+            detail = e.read().decode("utf-8", errors="ignore")[:200]
+            last_err = f"{name} HTTP {e.code}: {detail}"
+        except Exception as e:
+            last_err = f"{name}: {e}"
+    raise RuntimeError(f"Voice synthesis failed ({last_err})")
+
 

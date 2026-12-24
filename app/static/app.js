@@ -79,7 +79,7 @@ async function toggleSpeak(text, language, btn) {
     return;
   }
   stopSpeaking();
-  const cleaned = cleanTextForSpeech(text).slice(0, 3500);
+  const cleaned = cleanTextForSpeech(text).slice(0, 1400);
   if (!cleaned) return;
   const lang = language || "en";
   const cacheKey = `${lang}::${cleaned}`;
@@ -93,12 +93,14 @@ async function toggleSpeak(text, language, btn) {
       if (window.__tqTtsAbort) window.__tqTtsAbort.abort();
       const ctrl = new AbortController();
       window.__tqTtsAbort = ctrl;
+      const tqTimeout = setTimeout(() => ctrl.abort(new Error("Timed out")), 25000);
       const res = await fetch("/api/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: cleaned, language: lang }),
         signal: ctrl.signal,
       });
+      clearTimeout(tqTimeout);
       if (!res.ok) {
         let msg = "Natural Read Aloud unavailable.";
         try {
@@ -127,7 +129,8 @@ async function toggleSpeak(text, language, btn) {
     audio.onerror = () => { if (activeSpeakBtn === btn) stopSpeaking(); };
     await audio.play();
   } catch (err) {
-    if (err && err.name === "AbortError") return;
+    console.warn("TTS failed:", err);
+    if (err && err.name === "AbortError" && !String(err.message || "").includes("Timed out")) return;
     if (activeSpeakBtn === btn) {
       stopSpeaking();
       btn.title = err instanceof Error ? err.message : "Could not play audio.";
