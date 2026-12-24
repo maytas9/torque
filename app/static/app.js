@@ -55,10 +55,18 @@ themeToggle.addEventListener("click", () => {
 });
 
 function stopSpeaking() {
+  if (window.__tqTtsAbort) {
+    try { window.__tqTtsAbort.abort(); } catch {}
+    window.__tqTtsAbort = null;
+  }
+  if (window.__tqAudio) {
+    try { window.__tqAudio.pause(); window.__tqAudio.currentTime = 0; } catch {}
+    window.__tqAudio = null;
+  }
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   if (activeSpeakBtn) {
     activeSpeakBtn.textContent = "Listen";
-    activeSpeakBtn.classList.remove("speaking");
+    activeSpeakBtn.classList.remove("speaking", "loading");
     activeSpeakBtn = null;
   }
 }

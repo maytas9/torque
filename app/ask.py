@@ -1084,8 +1084,35 @@ def _clean_for_tts(raw_text, max_chars=1400):
 _TTS_PREF = None
 
 
+def _extract_audio_bytes(obj):
+    if isinstance(obj, dict):
+        if obj.get("type") == "audio" and isinstance(obj.get("data"), str) and obj["data"]:
+            raw = _b64.b64decode(obj["data"])
+            mime = str(obj.get("mime_type") or obj.get("mimeType") or "").lower()
+            return raw if ("wav" in mime or raw[:4] == b"RIFF") else _pcm_to_wav(raw, 24000, 1, 2)
+        if "inlineData" in obj and isinstance(obj["inlineData"], dict) and obj["inlineData"].get("data"):
+            raw = _b64.b64decode(obj["inlineData"]["data"])
+            mime = str(obj["inlineData"].get("mimeType") or "").lower()
+            return raw if ("wav" in mime or raw[:4] == b"RIFF") else _pcm_to_wav(raw, 24000, 1, 2)
+        for key in ("output_audio", "outputs", "steps", "content", "parts", "candidates"):
+            if key in obj:
+                found = _extract_audio_bytes(obj[key])
+                if found:
+                    return found
+        if "data" in obj and isinstance(obj["data"], str) and len(obj["data"]) > 200:
+            mime = str(obj.get("mime_type") or obj.get("mimeType") or "").lower()
+            if "audio" in mime:
+                raw = _b64.b64decode(obj["data"])
+                return raw if ("wav" in mime or raw[:4] == b"RIFF") else _pcm_to_wav(raw, 24000, 1, 2)
+    elif isinstance(obj, list):
+        for item in obj:
+            found = _extract_audio_bytes(item)
+            if found:
+                return found
+    return None
+
+
 def synthesize_speech(raw_text, language="en"):
-    global _TTS_PREF
     api_key = _os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is not configured on the server.")
@@ -1103,7 +1130,10 @@ def synthesize_speech(raw_text, language="en"):
         else "Natural, warm, clear Indian English speaker reading helpful guidance smoothly."
     )
 
-    def _try_interactions():
+    errors = []
+
+    # Primary: Gemini 3.8 Flash Lite TTS via v1beta/interactions
+    try:
         payload = {
             "model": "gemini-3.8-flash-lite-tts",
             "input": [
@@ -1123,15 +1153,21 @@ def synthesize_speech(raw_text, language="en"):
             headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
             method="POST",
         )
-        with _urlreq.urlopen(req, timeout=10) as resp:
+        with _urlreq.urlopen(req, timeout=20) as resp:
             data = _json.loads(resp.read().decode("utf-8"))
-        out_audio = data.get("output_audio") or {}
-        if not out_audio.get("data"):
-            raise RuntimeError("Interactions TTS returned no audio.")
-        return _b64.b64decode(out_audio["data"])
+        wav = _extract_audio_bytes(data)
+        if wav:
+            return wav
+        errors.append(f"interactions: no audio in keys={list(data.keys())[:8]}")
+    except _urlerr.HTTPError as e:
+        detail = e.read().decode("utf-8", errors="ignore")[:180]
+        errors.append(f"interactions HTTP {e.code}: {detail}")
+    except Exception as e:
+        errors.append(f"interactions: {e}")
 
-    def _try_generate_content():
-        fb_prompt = f"Read this aloud naturally in {lang_tag} with a warm, clear human voice (no intro, just read the text):\n\n{cleaned}"
+    # Fallback: gemini-2.5-flash-preview-tts via generateContent
+    try:
+        fb_prompt = f"Read this aloud naturally in {lang_tag} with a warm, clear human voice (no intro):\n\n{cleaned}"
         fb_payload = {
             "contents": [{"parts": [{"text": fb_prompt}]}],
             "generationConfig": {
@@ -1145,35 +1181,18 @@ def synthesize_speech(raw_text, language="en"):
             headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
             method="POST",
         )
-        with _urlreq.urlopen(fb_req, timeout=18) as resp:
+        with _urlreq.urlopen(fb_req, timeout=20) as resp:
             data = _json.loads(resp.read().decode("utf-8"))
-        parts = (((data.get("candidates") or [{}])[0]).get("content") or {}).get("parts") or []
-        for p in parts:
-            inline = p.get("inlineData") or {}
-            if inline.get("data"):
-                raw = _b64.b64decode(inline["data"])
-                mime = str(inline.get("mimeType") or "").lower()
-                if "wav" in mime or raw[:4] == b"RIFF":
-                    return raw
-                return _pcm_to_wav(raw, 24000, 1, 2)
-        raise RuntimeError("TTS model returned no audio.")
+        wav = _extract_audio_bytes(data)
+        if wav:
+            return wav
+        errors.append(f"generateContent: no audio in keys={list(data.keys())[:8]}")
+    except _urlerr.HTTPError as e:
+        detail = e.read().decode("utf-8", errors="ignore")[:180]
+        errors.append(f"generateContent HTTP {e.code}: {detail}")
+    except Exception as e:
+        errors.append(f"generateContent: {e}")
 
-    order = (
-        [("generateContent", _try_generate_content), ("interactions", _try_interactions)]
-        if _TTS_PREF == "generateContent"
-        else [("interactions", _try_interactions), ("generateContent", _try_generate_content)]
-    )
-    last_err = None
-    for name, fn in order:
-        try:
-            audio_bytes = fn()
-            _TTS_PREF = name
-            return audio_bytes
-        except _urlerr.HTTPError as e:
-            detail = e.read().decode("utf-8", errors="ignore")[:200]
-            last_err = f"{name} HTTP {e.code}: {detail}"
-        except Exception as e:
-            last_err = f"{name}: {e}"
-    raise RuntimeError(f"Voice synthesis failed ({last_err})")
+    raise RuntimeError("Voice synthesis failed: " + " | ".join(errors))
 
 
