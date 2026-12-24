@@ -215,8 +215,9 @@ def api_tts():
     if not text:
         return jsonify({"error": "No text provided for speech synthesis."}), 400
     try:
-        wav_bytes = _tq_ask_mod().synthesize_speech(text, language=language)
-        return Response(wav_bytes, mimetype="audio/wav", headers={"Cache-Control": "no-store"})
+        res = _tq_ask_mod().synthesize_speech(text, language=language)
+        audio_bytes, mime = res if isinstance(res, tuple) else (res, "audio/wav")
+        return Response(audio_bytes, mimetype=mime, headers={"Cache-Control": "no-store"})
     except RuntimeError as e:
         msg = str(e)
         code = 503 if "GEMINI_API_KEY" in msg else 502

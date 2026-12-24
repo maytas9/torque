@@ -1112,131 +1112,88 @@ def _extract_audio_bytes(obj):
     return None
 
 
+_TTS_CACHE = {}
+
+
+def _edge_tts_mp3(text, language="en"):
+    import asyncio
+    import edge_tts
+
+    voice = (
+        "hi-IN-SwaraNeural"
+        if language == "hi"
+        else "kn-IN-SapnaNeural"
+        if language == "kn"
+        else "en-IN-NeerjaNeural"
+    )
+
+    async def _gen():
+        comm = edge_tts.Communicate(text, voice)
+        chunks = []
+        async for chunk in comm.stream():
+            if chunk.get("type") == "audio":
+                chunks.append(chunk["data"])
+        return b"".join(chunks)
+
+    return asyncio.run(_gen())
+
+
 def synthesize_speech(raw_text, language="en"):
-    api_key = _os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key:
-        raise RuntimeError("GEMINI_API_KEY is not configured on the server.")
     cleaned = _clean_for_tts(raw_text, max_chars=1400)
     if not cleaned:
         raise ValueError("No readable text provided.")
 
     lang = str(language or "en").lower()
     lang_tag = "hi-IN" if lang == "hi" else "kn-IN" if lang == "kn" else "en-IN"
-    style = (
-        "Natural, warm, clear Indian Hindi speaker reading helpful guidance smoothly."
-        if lang == "hi"
-        else "Natural, warm, clear Indian Kannada speaker reading helpful guidance smoothly."
-        if lang == "kn"
-        else "Natural, warm, clear Indian English speaker reading helpful guidance smoothly."
-    )
+    cache_key = f"{lang_tag}::{cleaned}"
+    if cache_key in _TTS_CACHE:
+        return _TTS_CACHE[cache_key]
 
-    errors = []
+    def _store(data, mime):
+        if len(_TTS_CACHE) >= 40:
+            _TTS_CACHE.pop(next(iter(_TTS_CACHE)))
+        _TTS_CACHE[cache_key] = (data, mime)
+        return (data, mime)
 
-    # Primary: Gemini 3.8 Flash Lite TTS via v1beta/interactions
-    try:
-        payload = {
-            "model": "gemini-3.8-flash-lite-tts",
-            "input": [
-                {
-                    "type": "text",
-                    "text": cleaned,
-                    "annotations": [{"type": "speech_metadata", "style": style}],
-                }
-            ],
-            "response_format": {"type": "audio"},
-            "generation_config": {"speech_config": [{"language": lang_tag, "voice": "Kore"}]},
-            "store": False,
-        }
-        req = _urlreq.Request(
-            "https://generativelanguage.googleapis.com/v1beta/interactions",
-            data=_json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
-            method="POST",
+    api_key = _os.getenv("GEMINI_API_KEY", "").strip()
+    if api_key:
+        style = (
+            "Natural, warm, clear Indian Hindi speaker reading helpful guidance smoothly."
+            if lang == "hi"
+            else "Natural, warm, clear Indian Kannada speaker reading helpful guidance smoothly."
+            if lang == "kn"
+            else "Natural, warm, clear Indian English speaker reading helpful guidance smoothly."
         )
-        with _urlreq.urlopen(req, timeout=20) as resp:
-            data = _json.loads(resp.read().decode("utf-8"))
-        wav = _extract_audio_bytes(data)
-        if wav:
-            return wav
-        errors.append(f"interactions: no audio in keys={list(data.keys())[:8]}")
-    except _urlerr.HTTPError as e:
-        detail = e.read().decode("utf-8", errors="ignore")[:180]
-        errors.append(f"interactions HTTP {e.code}: {detail}")
-    except Exception as e:
-        errors.append(f"interactions: {e}")
+        # Primary: Gemini 3.8 Flash Lite TTS
+        try:
+            payload = {
+                "model": "gemini-3.8-flash-lite-tts",
+                "input": [{"type": "text", "text": cleaned, "annotations": [{"type": "speech_metadata", "style": style}]}],
+                "response_format": {"type": "audio"},
+                "generation_config": {"speech_config": [{"language": lang_tag, "voice": "Kore"}]},
+                "store": False,
+            }
+            req = _urlreq.Request(
+                "https://generativelanguage.googleapis.com/v1beta/interactions",
+                data=_json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+                method="POST",
+            )
+            with _urlreq.urlopen(req, timeout=18) as resp:
+                data = _json.loads(resp.read().decode("utf-8"))
+            wav = _extract_audio_bytes(data)
+            if wav:
+                return _store(wav, "audio/wav")
+        except Exception:
+            pass
 
-    # Fallback: gemini-2.5-flash-preview-tts via generateContent
+    # Fallback: free neural Indian voices via edge-tts (no 10/day cap)
     try:
-        fb_prompt = f"Read this aloud naturally in {lang_tag} with a warm, clear human voice (no intro):\n\n{cleaned}"
-        fb_payload = {
-            "contents": [{"parts": [{"text": fb_prompt}]}],
-            "generationConfig": {
-                "responseModalities": ["AUDIO"],
-                "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Kore"}}},
-            },
-        }
-        fb_req = _urlreq.Request(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent",
-            data=_json.dumps(fb_payload).encode("utf-8"),
-            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
-            method="POST",
-        )
-        with _urlreq.urlopen(fb_req, timeout=20) as resp:
-            data = _json.loads(resp.read().decode("utf-8"))
-        wav = _extract_audio_bytes(data)
-        if wav:
-            return wav
-        errors.append(f"generateContent: no audio in keys={list(data.keys())[:8]}")
-    except _urlerr.HTTPError as e:
-        detail = e.read().decode("utf-8", errors="ignore")[:180]
-        errors.append(f"generateContent HTTP {e.code}: {detail}")
+        mp3 = _edge_tts_mp3(cleaned, lang)
+        if mp3:
+            return _store(mp3, "audio/mpeg")
     except Exception as e:
-        errors.append(f"generateContent: {e}")
-
-    raise RuntimeError("Voice synthesis failed: " + " | ".join(errors))
-
-
-# === Torque v2: Mining-Relevance Guard for Uploaded PDFs ===
-_MINING_PDF_PATTERNS = [
-    r"\bmines?\s+act\b",
-    r"\bmines?\s+rules?\b",
-    r"\bmine\s+rescue\b",
-    r"\bmines?\s+creche\b",
-    r"\bdgms\b",
-    r"\bdirectorate\s+general\s+of\s+mines\b",
-    r"\bmmdr\b",
-    r"\bmcdr\b",
-    r"\bcoal\s+mines?\b",
-    r"\bmetalliferous\s+mines?\b",
-    r"\boil\s+mines?\b",
-    r"\bopencast\b",
-    r"\bunderground\b",
-    r"\bcollier(?:y|ies)\b",
-    r"\boverman\b",
-    r"\bsirdar\b",
-    r"\bshot[- ]?firer\b",
-    r"\bblasting\b",
-    r"\bexplosives?\b",
-    r"\bfiredamp\b",
-    r"\bmethane\b",
-    r"\bventilation\b",
-    r"\bmining\s+lease\b",
-    r"\bmineral(?:s|\s+concession)?\b",
-    r"\bquarry(?:ing)?\b",
-    r"\bosh\s*(?:&|and)?\s*(?:wc\s*)?code\b",
-    r"\boccupational\s+safety\b",
-    r"\bworking\s+hours\b",
-    r"\bovertime\b",
-    r"\bsafety\s+committee\b",
-    r"\bmines?\s+inspector\b",
-    r"\bchief\s+inspector\b",
-    r"\bmine\s+worker(?:s)?\b",
-    r"\bmines?\s+regulation(?:s)?\b",
-    r"\bcreche\b",
-    r"\bcmr\b",
-    r"\bmmr\b",
-    r"\bomr\b",
-]
+        raise RuntimeError(f"Voice quota temporarily reached and fallback failed: {e}")
 
 
 def is_mining_pdf_relevant(filename, pages):
