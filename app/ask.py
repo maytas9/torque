@@ -1232,3 +1232,56 @@ def is_mining_pdf_relevant(filename, pages):
             pass
     return kw_hits >= 2
 
+
+def answer_scenario(scenario, mode="simple", language="en", scope="all"):
+    if not is_mining_law_relevant(scenario):
+        return (
+            "Please describe an Indian mining law, mine safety, incident, or worker-welfare scenario "
+            "(for example, an underground injury, gas detection, blasting misfire, or overtime dispute).",
+            [],
+            [],
+        )
+    hits = retrieve(scenario, k_general=5, k_mining=12, per_doc=4, keep=12, scope=scope)
+    if not hits:
+        return (
+            "I couldn't find matching excerpts in the indexed Indian mining laws for this scenario. "
+            "Try adding details like coal/metal/oil mine, underground vs. opencast, or the safety issue.",
+            [],
+            [],
+        )
+    style = _style_instruction(mode, language)
+    excerpts = "\n\n".join(
+        f"[{i}] {meta.get('title','')}, page {meta.get('page_start','1')}:\n{txt}"
+        for i, (txt, meta) in enumerate(hits, start=1)
+    )
+    prompt = (
+        f"You are Torque Scenario Advisor, an emergency and compliance action guide grounded strictly in Indian mining laws.\n"
+        f"Style rule: {style}\n"
+        f"Analyze the real-life mining scenario below and reply using ONLY these exact 4 bold headings with concise, practical bullets under each:\n"
+        f"**Immediate Action (Right Now)**\n"
+        f"**Who to Notify & Deadlines**\n"
+        f"**Manager / Employer Legal Duties**\n"
+        f"**Penalties or Risks**\n"
+        f"If any heading is not covered by the excerpts, write: \"Not specified in the matched excerpts — verify with DGMS or the full Act.\"\n"
+        f"After each fact, cite the excerpt number like [2].\n"
+        f"End with one line: This is general information, not legal advice.\n"
+        f"Also end with a single line: FOLLOWUPS: q1 | q2 | q3\n\n"
+        f"EXCERPTS:\n{excerpts}\n\n"
+        f"SCENARIO: {scenario}\n\nACTION PLAYBOOK:"
+    )
+    raw = ask_gemini(prompt)
+    clean_text, followups = extract_followups(raw)
+    used = cited_numbers(clean_text, len(hits))
+    indices = used if used else list(range(1, min(5, len(hits) + 1)))
+    sources = [
+        {
+            "index": i,
+            "doc": hits[i - 1][1].get("doc", ""),
+            "title": hits[i - 1][1].get("title", ""),
+            "version": hits[i - 1][1].get("version", ""),
+            "page": hits[i - 1][1].get("page_start", "1"),
+        }
+        for i in indices
+    ]
+    return clean_text, sources, followups
+

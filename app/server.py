@@ -275,5 +275,21 @@ def _tq_attach_followups(response):
     return response
 
 
+@app.route("/api/scenario", methods=["POST"])
+def api_scenario():
+    data = request.get_json(silent=True) or {}
+    scenario = str(data.get("question") or "").strip()
+    mode = str(data.get("mode") or "simple").strip()
+    language = str(data.get("language") or "en").strip()
+    scope = str(data.get("scope") or "all").strip()
+    if not scenario:
+        return jsonify({"error": "Please describe a mining scenario."}), 400
+    try:
+        text, sources, followups = _tq_ask_mod().answer_scenario(scenario, mode=mode, language=language, scope=scope)
+        return jsonify({"answer": text, "sources": sources, "followups": followups, "language": language, "isScenario": True})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 502
+
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=False)

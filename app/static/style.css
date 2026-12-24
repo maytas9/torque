@@ -1372,3 +1372,12 @@ html.dark .excerpt-body-content {
   .count-pill { display: none; }
 }
 
+/* === Scenario Advisor === */
+.composer-tool-btn.active { color: var(--highlight); border-color: rgb(245 158 11 / 0.55); background: rgb(245 158 11 / 0.14); }
+.scenario-bar { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border); animation: chai-pop 0.18s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.scenario-label { font-family: var(--font-montserrat); font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--highlight); }
+.scenario-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.scenario-chip { height: 28px; padding: 0 10px; border-radius: calc(var(--radius) - 2px); border: 1px solid rgb(245 158 11 / 0.3); background: rgb(245 158 11 / 0.07); color: var(--foreground); font-family: var(--font-sans); font-size: 0.75rem; font-weight: 500; cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease; }
+.scenario-chip:hover { border-color: var(--brand); background: rgb(245 158 11 / 0.16); color: var(--highlight); }
+.msg-mode-tag { display: inline-block; margin-left: 8px; font-family: var(--font-mono); font-size: 0.68rem; font-weight: 500; padding: 2px 7px; border-radius: 4px; border: 1px solid rgb(245 158 11 / 0.32); background: rgb(245 158 11 / 0.1); color: var(--highlight); }
+

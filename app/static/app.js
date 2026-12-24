@@ -969,3 +969,62 @@ if (excerptBackdrop) excerptBackdrop.addEventListener("click", () => closeOverla
   };
 })();
 
+// === Torque Scenario Advisor ===
+(function () {
+  const toggleBtn = document.getElementById("scenario-toggle-btn");
+  const bar = document.getElementById("scenario-bar");
+  const sendBtn = document.getElementById("send-btn");
+  const qInput = document.getElementById("question-input");
+  let active = false;
+  let forceOnce = false;
+
+  function setMode(on) {
+    active = Boolean(on);
+    if (toggleBtn) {
+      toggleBtn.classList.toggle("active", active);
+      toggleBtn.setAttribute("aria-pressed", active ? "true" : "false");
+    }
+    if (bar) bar.hidden = !active;
+    if (sendBtn) {
+      const sp = sendBtn.querySelector("span");
+      if (sp) sp.textContent = active ? "Analyze scenario" : "Ask Torque";
+    }
+    if (qInput) {
+      qInput.placeholder = active
+        ? "Describe what happened (e.g. A contract worker fell from a bench and fractured his leg...)"
+        : "Ask a question or upload a PDF notice (e.g. What are the daily working hour limits above and below ground?)";
+    }
+  }
+
+  if (toggleBtn) toggleBtn.addEventListener("click", () => { setMode(!active); if (qInput) qInput.focus(); });
+  document.querySelectorAll(".scenario-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      const s = chip.getAttribute("data-scenario");
+      if (s) { forceOnce = true; submitQuestion(s); }
+    });
+  });
+
+  const prevFetch = window.fetch.bind(window);
+  window.fetch = async function (url, opts) {
+    if (url === "/ask" && (active || forceOnce)) {
+      forceOnce = false;
+      const res = await prevFetch("/api/scenario", opts);
+      if (res.ok) {
+        setTimeout(() => {
+          const cards = document.querySelectorAll("#chat-thread .msg-card:not(.user)");
+          const card = cards[cards.length - 1];
+          const role = card && card.querySelector(".msg-role");
+          if (role && !card.querySelector(".msg-mode-tag")) {
+            const tag = document.createElement("span");
+            tag.className = "msg-mode-tag";
+            tag.textContent = "Scenario Advisor";
+            role.after(tag);
+          }
+        }, 70);
+      }
+      return res;
+    }
+    return prevFetch(url, opts);
+  };
+})();
+
