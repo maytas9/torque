@@ -86,26 +86,27 @@ async function toggleSpeak(text, language, btn) {
   activeSpeakBtn = btn;
   btn.textContent = "Loading...";
   btn.classList.add("loading");
+  let timer = null;
   try {
     window.__tqTtsCache = window.__tqTtsCache || new Map();
     let audioUrl = window.__tqTtsCache.get(cacheKey);
     if (!audioUrl) {
-      if (window.__tqTtsAbort) window.__tqTtsAbort.abort();
       const ctrl = new AbortController();
       window.__tqTtsAbort = ctrl;
-      const tqTimeout = setTimeout(() => ctrl.abort(new Error("Timed out")), 25000);
+      timer = setTimeout(() => ctrl.abort(new Error("Voice request timed out")), 25000);
       const res = await fetch("/api/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: cleaned, language: lang }),
         signal: ctrl.signal,
       });
-      clearTimeout(tqTimeout);
+      clearTimeout(timer);
+      timer = null;
       if (!res.ok) {
-        let msg = "Natural Read Aloud unavailable.";
+        let msg = `HTTP ${res.status}`;
         try {
           const d = await res.json();
-          if (d?.error) msg = d.error;
+          if (d && d.error) msg = d.error;
         } catch {}
         throw new Error(msg);
       }
@@ -129,20 +130,22 @@ async function toggleSpeak(text, language, btn) {
     audio.onerror = () => { if (activeSpeakBtn === btn) stopSpeaking(); };
     await audio.play();
   } catch (err) {
-    console.warn("TTS failed:", err);
-    if (err && err.name === "AbortError" && !String(err.message || "").includes("Timed out")) return;
+    if (timer) clearTimeout(timer);
+    console.warn("Torque TTS error:", err);
+    if (err && err.name === "AbortError" && !String(err.message || "").includes("timed out")) return;
     if (activeSpeakBtn === btn) {
       stopSpeaking();
-      btn.title = err instanceof Error ? err.message : "Could not play audio.";
-      btn.textContent = "Audio unavailable";
+      const shortMsg = String((err && err.message) || "Audio failed").slice(0, 120);
+      btn.title = shortMsg;
+      btn.textContent = "Audio failed";
       btn.classList.add("audio-err");
       setTimeout(() => {
-        if (btn.textContent === "Audio unavailable") {
+        if (btn.textContent === "Audio failed") {
           btn.textContent = "Listen";
           btn.classList.remove("audio-err");
           btn.title = "";
         }
-      }, 3200);
+      }, 4000);
     }
   }
 }
@@ -909,18 +912,12 @@ if (excerptBackdrop) excerptBackdrop.addEventListener("click", () => closeOverla
   // Wrap fetch("/ask") transparently to add follow-up chips + vs. OSH Code button
   const origFetch = window.fetch.bind(window);
   let lastQuestion = "";
-  let nextCompareOsh = false;
 
   window.fetch = async function (url, opts) {
     if (url === "/ask" && opts && typeof opts.body === "string") {
       try {
         const body = JSON.parse(opts.body);
         lastQuestion = body.question || "";
-        if (nextCompareOsh) {
-          body.compareOsh = true;
-          nextCompareOsh = false;
-          opts = { ...opts, body: JSON.stringify(body) };
-        }
       } catch {}
       const res = await origFetch(url, opts);
       try {
@@ -934,26 +931,7 @@ if (excerptBackdrop) excerptBackdrop.addEventListener("click", () => closeOverla
             if (!card || card.dataset.tqEnhanced === "1") return;
             card.dataset.tqEnhanced = "1";
             const actions = card.querySelector(".msg-actions");
-            if (actions && !data.isOshCompare && capturedQ) {
-              const cmpBtn = document.createElement("button");
-              cmpBtn.type = "button";
-              cmpBtn.className = "msg-action-btn osh-compare-btn";
-              cmpBtn.textContent = "vs. OSH Code";
-              cmpBtn.addEventListener("click", () => {
-                nextCompareOsh = true;
-                submitQuestion(capturedQ);
-              });
-              actions.prepend(cmpBtn);
-            }
-            if (data.isOshCompare) {
-              const role = card.querySelector(".msg-role");
-              if (role && !card.querySelector(".msg-mode-tag")) {
-                const tag = document.createElement("span");
-                tag.className = "msg-mode-tag";
-                tag.textContent = "Legacy vs. OSH Code 2020";
-                role.after(tag);
-              }
-            }
+
             if (Array.isArray(data.followups) && data.followups.length > 0) {
               const bar = document.createElement("div");
               bar.className = "followup-bar";
