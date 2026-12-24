@@ -73,24 +73,75 @@ function cleanTextForSpeech(rawText) {
     .trim();
 }
 
-function toggleSpeak(text, language, btn) {
-  if (!("speechSynthesis" in window)) return;
-  if (activeSpeakBtn === btn) { stopSpeaking(); return; }
+async function toggleSpeak(text, language, btn) {
+  if (activeSpeakBtn === btn) {
+    stopSpeaking();
+    return;
+  }
   stopSpeaking();
-  const utterance = new SpeechSynthesisUtterance(cleanTextForSpeech(text));
-  const targetLang = language === "hi" ? "hi-IN" : language === "kn" ? "kn-IN" : "en-IN";
-  utterance.lang = targetLang;
-  const voices = window.speechSynthesis.getVoices();
-  const matched =
-    voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase()) ||
-    voices.find((v) => v.lang.toLowerCase().startsWith(targetLang.split("-")[0]));
-  if (matched) utterance.voice = matched;
+  const cleaned = cleanTextForSpeech(text).slice(0, 3500);
+  if (!cleaned) return;
+  const lang = language || "en";
+  const cacheKey = `${lang}::${cleaned}`;
   activeSpeakBtn = btn;
-  btn.textContent = "Stop";
-  btn.classList.add("speaking");
-  utterance.onend = () => { if (activeSpeakBtn === btn) stopSpeaking(); };
-  utterance.onerror = () => { if (activeSpeakBtn === btn) stopSpeaking(); };
-  window.speechSynthesis.speak(utterance);
+  btn.textContent = "Loading...";
+  btn.classList.add("loading");
+  try {
+    window.__tqTtsCache = window.__tqTtsCache || new Map();
+    let audioUrl = window.__tqTtsCache.get(cacheKey);
+    if (!audioUrl) {
+      if (window.__tqTtsAbort) window.__tqTtsAbort.abort();
+      const ctrl = new AbortController();
+      window.__tqTtsAbort = ctrl;
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: cleaned, language: lang }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) {
+        let msg = "Natural Read Aloud unavailable.";
+        try {
+          const d = await res.json();
+          if (d?.error) msg = d.error;
+        } catch {}
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      audioUrl = URL.createObjectURL(blob);
+      if (window.__tqTtsCache.size > 20) {
+        const oldK = window.__tqTtsCache.keys().next().value;
+        URL.revokeObjectURL(window.__tqTtsCache.get(oldK));
+        window.__tqTtsCache.delete(oldK);
+      }
+      window.__tqTtsCache.set(cacheKey, audioUrl);
+    }
+    if (activeSpeakBtn !== btn) return;
+    window.__tqTtsAbort = null;
+    const audio = new Audio(audioUrl);
+    window.__tqAudio = audio;
+    btn.classList.remove("loading");
+    btn.classList.add("speaking");
+    btn.textContent = "Stop";
+    audio.onended = () => { if (activeSpeakBtn === btn) stopSpeaking(); };
+    audio.onerror = () => { if (activeSpeakBtn === btn) stopSpeaking(); };
+    await audio.play();
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+    if (activeSpeakBtn === btn) {
+      stopSpeaking();
+      btn.title = err instanceof Error ? err.message : "Could not play audio.";
+      btn.textContent = "Audio unavailable";
+      btn.classList.add("audio-err");
+      setTimeout(() => {
+        if (btn.textContent === "Audio unavailable") {
+          btn.textContent = "Listen";
+          btn.classList.remove("audio-err");
+          btn.title = "";
+        }
+      }, 3200);
+    }
+  }
 }
 
 window.addEventListener("beforeunload", stopSpeaking);
@@ -429,14 +480,12 @@ function fillBotCard(card, answerText, sources, isError = false, retryQuestion =
   actions.className = "msg-actions";
 
   if (!isError && answerText) {
-    if ("speechSynthesis" in window) {
-      const listenBtn = document.createElement("button");
+    const listenBtn = document.createElement("button");
       listenBtn.type = "button";
       listenBtn.className = "msg-action-btn";
       listenBtn.textContent = "Listen";
       listenBtn.addEventListener("click", () => toggleSpeak(answerText, language, listenBtn));
       actions.appendChild(listenBtn);
-    }
     const copyBtn = document.createElement("button");
     copyBtn.type = "button";
     copyBtn.className = "msg-action-btn";
@@ -680,3 +729,254 @@ async function openExcerptModal(doc, page, fallbackTitle) {
 
 if (closeExcerptBtn) closeExcerptBtn.addEventListener("click", () => closeOverlay(excerptModal, excerptBackdrop));
 if (excerptBackdrop) excerptBackdrop.addEventListener("click", () => closeOverlay(excerptModal, excerptBackdrop));
+
+// === Torque v2: Laws Library Drawer, Follow-Ups & vs. OSH Code ===
+(function () {
+  const lawsBtn = document.getElementById("laws-btn");
+  const lawsBackdrop = document.getElementById("laws-backdrop");
+  const lawsDrawer = document.getElementById("laws-drawer");
+  const closeLawsBtn = document.getElementById("close-laws-btn");
+  const lawsSearchInput = document.getElementById("laws-search-input");
+  const lawsFilterChip = document.getElementById("laws-filter-chip");
+  const lawsFilterLabel = document.getElementById("laws-filter-label");
+  const lawsFilterClear = document.getElementById("laws-filter-clear");
+  const lawsDrawerBody = document.getElementById("laws-drawer-body");
+  let cachedLaws = null;
+  let activeLawFilter = null;
+  let searchTimer = null;
+
+  function renderFilterChip() {
+    if (!lawsFilterChip || !lawsFilterLabel) return;
+    if (!activeLawFilter) {
+      lawsFilterChip.hidden = true;
+      lawsFilterLabel.textContent = "";
+      return;
+    }
+    lawsFilterLabel.textContent = `Filtered: ${activeLawFilter.title}`;
+    lawsFilterChip.hidden = false;
+  }
+
+  function renderLawsList(laws) {
+    if (!lawsDrawerBody) return;
+    lawsDrawerBody.innerHTML = "";
+    const metaLine = document.createElement("div");
+    metaLine.className = "laws-section-meta";
+    metaLine.textContent = `${laws.length} indexed laws · tap any law to search inside it`;
+    lawsDrawerBody.appendChild(metaLine);
+    laws.forEach((law) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "card-chai law-lib-card";
+      const top = document.createElement("div");
+      top.className = "law-lib-top";
+      const t = document.createElement("span");
+      t.className = "law-lib-title";
+      t.textContent = law.title;
+      const cue = document.createElement("span");
+      cue.className = "law-lib-cue";
+      cue.textContent = "Search →";
+      top.append(t, cue);
+      const meta = document.createElement("span");
+      meta.className = "law-lib-meta";
+      meta.textContent = `${law.version} · ${law.chunks} excerpts · ${law.size_kb} KB`;
+      btn.append(top, meta);
+      btn.addEventListener("click", () => {
+        activeLawFilter = { doc: law.doc, title: law.title };
+        renderFilterChip();
+        if (lawsSearchInput) {
+          lawsSearchInput.placeholder = `Search inside ${law.title}...`;
+          lawsSearchInput.focus();
+          if (lawsSearchInput.value.trim()) runSearch(lawsSearchInput.value.trim());
+          else {
+            lawsDrawerBody.innerHTML = "";
+            const hint = document.createElement("p");
+            hint.className = "history-empty";
+            hint.textContent = `Type a keyword above to search inside ${law.title}.`;
+            lawsDrawerBody.appendChild(hint);
+          }
+        }
+      });
+      lawsDrawerBody.appendChild(btn);
+    });
+  }
+
+  function renderResults(results, q) {
+    if (!lawsDrawerBody) return;
+    lawsDrawerBody.innerHTML = "";
+    if (!results.length) {
+      const empty = document.createElement("p");
+      empty.className = "history-empty";
+      empty.textContent = `No exact matches for "${q}".`;
+      lawsDrawerBody.appendChild(empty);
+      return;
+    }
+    const metaLine = document.createElement("div");
+    metaLine.className = "laws-section-meta";
+    metaLine.textContent = `${results.length} matching excerpt${results.length === 1 ? "" : "s"} · tap to read full text`;
+    lawsDrawerBody.appendChild(metaLine);
+    results.forEach((hit) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "card-chai search-hit-card";
+      const top = document.createElement("div");
+      top.className = "search-hit-top";
+      const t = document.createElement("span");
+      t.className = "search-hit-title";
+      t.textContent = hit.title;
+      const cue = document.createElement("span");
+      cue.className = "law-lib-cue";
+      cue.textContent = `p. ${hit.page} →`;
+      top.append(t, cue);
+      const meta = document.createElement("span");
+      meta.className = "search-hit-meta";
+      meta.textContent = hit.version || "";
+      const sn = document.createElement("p");
+      sn.className = "search-hit-snippet";
+      sn.textContent = hit.snippet || "";
+      btn.append(top, meta, sn);
+      btn.addEventListener("click", () => openExcerptModal(hit.doc, hit.page, hit.title));
+      lawsDrawerBody.appendChild(btn);
+    });
+  }
+
+  async function ensureLaws() {
+    if (cachedLaws) { renderLawsList(cachedLaws); return; }
+    if (!lawsDrawerBody) return;
+    lawsDrawerBody.innerHTML = '<p class="history-empty">Loading indexed laws...</p>';
+    try {
+      const res = await fetch("/api/laws");
+      const data = await res.json();
+      cachedLaws = data.laws || [];
+      renderLawsList(cachedLaws);
+    } catch {
+      lawsDrawerBody.innerHTML = '<p class="history-empty">Could not load Laws Library.</p>';
+    }
+  }
+
+  async function runSearch(q) {
+    if (!q) { renderFilterChip(); ensureLaws(); return; }
+    lawsDrawerBody.innerHTML = `<p class="history-empty">Searching "${q}"...</p>`;
+    try {
+      const p = new URLSearchParams({ q });
+      if (activeLawFilter?.doc) p.set("doc", activeLawFilter.doc);
+      const res = await fetch(`/api/search?${p.toString()}`);
+      const data = await res.json();
+      if (lawsSearchInput && lawsSearchInput.value.trim() !== q) return;
+      renderResults(data.results || [], q);
+    } catch {
+      lawsDrawerBody.innerHTML = '<p class="history-empty">Search failed. Please try again.</p>';
+    }
+  }
+
+  if (lawsBtn && lawsDrawer && lawsBackdrop) {
+    lawsBtn.addEventListener("click", () => {
+      openOverlay(lawsDrawer, lawsBackdrop, lawsSearchInput || closeLawsBtn);
+      renderFilterChip();
+      const q = lawsSearchInput ? lawsSearchInput.value.trim() : "";
+      if (q) runSearch(q); else ensureLaws();
+    });
+    if (closeLawsBtn) closeLawsBtn.addEventListener("click", () => closeOverlay(lawsDrawer, lawsBackdrop));
+    lawsBackdrop.addEventListener("click", () => closeOverlay(lawsDrawer, lawsBackdrop));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !lawsDrawer.hidden && (!excerptModal || excerptModal.hidden) && (!teamModal || teamModal.hidden)) {
+        closeOverlay(lawsDrawer, lawsBackdrop);
+      }
+    });
+  }
+  if (lawsFilterClear) {
+    lawsFilterClear.addEventListener("click", () => {
+      activeLawFilter = null;
+      renderFilterChip();
+      if (lawsSearchInput) {
+        lawsSearchInput.placeholder = "Search exact statute text (e.g. creche, overtime, 18 years)...";
+        const q = lawsSearchInput.value.trim();
+        if (q) runSearch(q); else ensureLaws();
+        lawsSearchInput.focus();
+      }
+    });
+  }
+  if (lawsSearchInput) {
+    lawsSearchInput.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      const q = lawsSearchInput.value.trim();
+      searchTimer = setTimeout(() => runSearch(q), 200);
+    });
+  }
+
+  // Wrap fetch("/ask") transparently to add follow-up chips + vs. OSH Code button
+  const origFetch = window.fetch.bind(window);
+  let lastQuestion = "";
+  let nextCompareOsh = false;
+
+  window.fetch = async function (url, opts) {
+    if (url === "/ask" && opts && typeof opts.body === "string") {
+      try {
+        const body = JSON.parse(opts.body);
+        lastQuestion = body.question || "";
+        if (nextCompareOsh) {
+          body.compareOsh = true;
+          nextCompareOsh = false;
+          opts = { ...opts, body: JSON.stringify(body) };
+        }
+      } catch {}
+      const res = await origFetch(url, opts);
+      try {
+        const clone = res.clone();
+        const data = await clone.json();
+        if (res.ok && data && !data.error) {
+          const capturedQ = lastQuestion;
+          setTimeout(() => {
+            const cards = document.querySelectorAll("#chat-thread .msg-card:not(.user)");
+            const card = cards[cards.length - 1];
+            if (!card || card.dataset.tqEnhanced === "1") return;
+            card.dataset.tqEnhanced = "1";
+            const actions = card.querySelector(".msg-actions");
+            if (actions && !data.isOshCompare && capturedQ) {
+              const cmpBtn = document.createElement("button");
+              cmpBtn.type = "button";
+              cmpBtn.className = "msg-action-btn osh-compare-btn";
+              cmpBtn.textContent = "vs. OSH Code";
+              cmpBtn.addEventListener("click", () => {
+                nextCompareOsh = true;
+                submitQuestion(capturedQ);
+              });
+              actions.prepend(cmpBtn);
+            }
+            if (data.isOshCompare) {
+              const role = card.querySelector(".msg-role");
+              if (role && !card.querySelector(".msg-mode-tag")) {
+                const tag = document.createElement("span");
+                tag.className = "msg-mode-tag";
+                tag.textContent = "Legacy vs. OSH Code 2020";
+                role.after(tag);
+              }
+            }
+            if (Array.isArray(data.followups) && data.followups.length > 0) {
+              const bar = document.createElement("div");
+              bar.className = "followup-bar";
+              const label = document.createElement("div");
+              label.className = "followup-label";
+              label.textContent = "Suggested follow-ups";
+              const chips = document.createElement("div");
+              chips.className = "followup-chips";
+              data.followups.forEach((fq) => {
+                const chip = document.createElement("button");
+                chip.type = "button";
+                chip.className = "followup-chip";
+                chip.textContent = fq;
+                chip.addEventListener("click", () => submitQuestion(fq));
+                chips.appendChild(chip);
+              });
+              bar.append(label, chips);
+              card.appendChild(bar);
+              card.scrollIntoView({ behavior: "smooth", block: "end" });
+            }
+          }, 60);
+        }
+      } catch {}
+      return res;
+    }
+    return origFetch(url, opts);
+  };
+})();
+

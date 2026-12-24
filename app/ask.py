@@ -879,3 +879,283 @@ if __name__ == "__main__":
             print("\nNo excerpt was cited. Closest passages searched:")
             for d, m, dist in hits[:3]:
                 print(f"  {m['title']}, page {m['page_start']}  (score {dist:.2f})")
+
+
+# === Torque v2: Laws Library, Search, OSH Compare, Follow-Ups & Natural Gemini TTS ===
+import base64 as _b64
+import io as _io
+import json as _json
+import os as _os
+import re as _re
+import urllib.error as _urlerr
+import urllib.request as _urlreq
+import wave as _wave
+
+
+def _is_osh_doc(doc_slug):
+    d = str(doc_slug or "").lower()
+    return "osh" in d or "occupational_safety" in d
+
+
+def list_laws():
+    conn = _connect()
+    try:
+        rows = conn.execute(
+            """
+            SELECT doc, title, version, COUNT(*) AS chunks,
+                   COALESCE(SUM(LENGTH(text)), 0) AS bytes
+            FROM chunks
+            GROUP BY doc, title, version
+            ORDER BY title COLLATE NOCASE ASC
+            """
+        ).fetchall()
+        laws = [
+            {
+                "doc": r[0],
+                "title": r[1] or r[0],
+                "version": r[2] or "Indexed",
+                "chunks": int(r[3] or 0),
+                "size_kb": round((r[4] or 0) / 1024.0, 1),
+            }
+            for r in rows
+        ]
+        total = sum(x["chunks"] for x in laws)
+        return {"totalChunks": total, "laws": laws}
+    finally:
+        conn.close()
+
+
+def search_chunks(query, doc_filter="", limit=15):
+    q = str(query or "").strip()
+    if not q:
+        return []
+    fts_q = _fts_query(q)
+    if not fts_q:
+        return []
+    terms = [t.lower() for t in _re.findall(r"[a-zA-Z0-9]{2,}", q)]
+    conn = _connect()
+    try:
+        if doc_filter:
+            rows = conn.execute(
+                """
+                SELECT c.doc, c.title, c.version, c.page_start, c.text
+                FROM chunks_fts f
+                JOIN chunks c ON c.rowid = f.rowid
+                WHERE chunks_fts MATCH ? AND c.doc = ?
+                ORDER BY bm25(chunks_fts)
+                LIMIT ?
+                """,
+                (fts_q, doc_filter, int(limit)),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT c.doc, c.title, c.version, c.page_start, c.text
+                FROM chunks_fts f
+                JOIN chunks c ON c.rowid = f.rowid
+                WHERE chunks_fts MATCH ?
+                ORDER BY bm25(chunks_fts)
+                LIMIT ?
+                """,
+                (fts_q, int(limit)),
+            ).fetchall()
+        results = []
+        for doc, title, version, page, text in rows:
+            clean = _re.sub(r"\s+", " ", str(text or "")).strip()
+            low = clean.lower()
+            pos = -1
+            for t in terms:
+                idx = low.find(t)
+                if idx != -1 and (pos == -1 or idx < pos):
+                    pos = idx
+            start = max(0, pos - 40 if pos > 40 else 0)
+            snippet = ("…" if start > 0 else "") + clean[start : start + 210] + ("…" if start + 210 < len(clean) else "")
+            results.append(
+                {
+                    "doc": doc,
+                    "title": title,
+                    "version": version or "",
+                    "page": page,
+                    "snippet": snippet,
+                }
+            )
+        return results
+    except Exception:
+        return []
+    finally:
+        conn.close()
+
+
+def extract_followups(raw_text):
+    text = str(raw_text or "").strip()
+    m = _re.search(r"(?:^|\n)\s*FOLLOWUPS\s*:\s*(.+)$", text, _re.IGNORECASE)
+    if not m:
+        return text, []
+    items = [p.strip(" -\t\"'") for p in m.group(1).split("|") if p.strip(" -\t\"'")]
+    cleaned = text[: m.start()].strip()
+    return cleaned, items[:3]
+
+
+def generate_followups(question, answer_text, language="en"):
+    try:
+        lang_name = "Hindi (Devanagari script)" if language == "hi" else "Kannada (Kannada script)" if language == "kn" else "simple English"
+        prompt = (
+            f"Based on this Indian mining law Q&A, suggest exactly 3 short, useful follow-up questions "
+            f"a worker or student might ask next. Write them in {lang_name}. "
+            f"Return ONLY one line in this exact format:\n"
+            f"FOLLOWUPS: question 1 | question 2 | question 3\n\n"
+            f"Question: {question}\n"
+            f"Answer: {str(answer_text)[:1200]}"
+        )
+        raw = ask_gemini(prompt)
+        _, items = extract_followups(raw)
+        return items
+    except Exception:
+        return []
+
+
+def answer_compare_osh(question, mode="simple", language="en"):
+    hits = retrieve(question, k_general=10, k_mining=20, per_doc=5, keep=28, scope="all")
+    legacy_hits = [h for h in hits if not _is_osh_doc(h[1].get("doc", ""))][:5]
+    osh_hits = [h for h in hits if _is_osh_doc(h[1].get("doc", ""))][:5]
+    combined = legacy_hits + osh_hits
+    if not combined:
+        return ("I could not find matching sections to compare in the indexed laws.", [], [])
+
+    blocks = []
+    for i, (txt, meta) in enumerate(combined, start=1):
+        label = "OSH Code / Rules" if _is_osh_doc(meta.get("doc", "")) else "Legacy Law"
+        blocks.append(f"[{i}] ({label}) {meta.get('title','')} ({meta.get('version','')}, p. {meta.get('page_start','1')}):\n{txt}")
+
+    style = _style_instruction(mode, language)
+    prompt = (
+        f"You are Torque, an Indian mining law assistant.\n"
+        f"{style}\n"
+        f"Compare the **Old/Legacy Mining Law** against the **OSH Code 2020 / OSH&WC Rules** for this question.\n"
+        f"Use clear headings:\n"
+        f"**Old Law (Legacy Acts/Rules)**\n"
+        f"**New OSH Code 2020 & Rules**\n"
+        f"**What Changed / Practical Takeaway**\n"
+        f"Cite inline like [1], [2] using ONLY the provided excerpts. "
+        f"If one side is not covered in the excerpts, say so plainly.\n"
+        f"End with a single line:\nFOLLOWUPS: q1 | q2 | q3\n\n"
+        f"Question: {question}\n\nExcerpts:\n" + "\n\n".join(blocks)
+    )
+    raw = ask_gemini(prompt)
+    clean_text, followups = extract_followups(raw)
+    used = cited_numbers(clean_text, len(combined))
+    sources = [
+        {
+            "index": i,
+            "doc": combined[i - 1][1].get("doc", ""),
+            "title": combined[i - 1][1].get("title", ""),
+            "version": combined[i - 1][1].get("version", ""),
+            "page": combined[i - 1][1].get("page_start", "1"),
+        }
+        for i in used
+    ]
+    return clean_text, sources, followups
+
+
+def _pcm_to_wav(pcm_bytes, sample_rate=24000, channels=1, sampwidth=2):
+    buf = _io.BytesIO()
+    with _wave.open(buf, "wb") as wf:
+        wf.setnchannels(channels)
+        wf.setsampwidth(sampwidth)
+        wf.setframerate(sample_rate)
+        wf.writeframes(pcm_bytes)
+    return buf.getvalue()
+
+
+def _clean_for_tts(raw_text):
+    t = str(raw_text or "")
+    t = _re.sub(r"\[\d+(?:\s*,\s*\d+)*\]", "", t)
+    t = _re.sub(r"https?://\S+", "", t)
+    t = _re.sub(r"\*\*([^*]+)\*\*", r"\1", t)
+    t = _re.sub(r"\*([^*]+)\*", r"\1", t)
+    t = _re.sub(r"^#{1,4}\s+", "", t, flags=_re.MULTILINE)
+    t = _re.sub(r"^\s*[-*•]\s+", "", t, flags=_re.MULTILINE)
+    t = _re.sub(r"\s+", " ", t).strip()
+    return t[:3500]
+
+
+def synthesize_speech(raw_text, language="en"):
+    api_key = _os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY is not configured on the server.")
+    cleaned = _clean_for_tts(raw_text)
+    if not cleaned:
+        raise ValueError("No readable text provided.")
+
+    lang = str(language or "en").lower()
+    lang_tag = "hi-IN" if lang == "hi" else "kn-IN" if lang == "kn" else "en-IN"
+    style = (
+        "Natural, warm, clear Indian Hindi speaker reading helpful guidance smoothly at a comfortable pace."
+        if lang == "hi"
+        else "Natural, warm, clear Indian Kannada speaker reading helpful guidance smoothly at a comfortable pace."
+        if lang == "kn"
+        else "Natural, warm, clear Indian English speaker reading helpful guidance smoothly and conversationally at a comfortable pace."
+    )
+
+    # Primary: Gemini 3.8 Flash Lite TTS via v1beta/interactions (returns complete WAV)
+    try:
+        payload = {
+            "model": "gemini-3.8-flash-lite-tts",
+            "input": [
+                {
+                    "type": "text",
+                    "text": cleaned,
+                    "annotations": [{"type": "speech_metadata", "style": style}],
+                }
+            ],
+            "response_format": {"type": "audio"},
+            "generation_config": {"speech_config": [{"language": lang_tag, "voice": "Kore"}]},
+            "store": False,
+        }
+        req = _urlreq.Request(
+            "https://generativelanguage.googleapis.com/v1beta/interactions",
+            data=_json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+            method="POST",
+        )
+        with _urlreq.urlopen(req, timeout=45) as resp:
+            data = _json.loads(resp.read().decode("utf-8"))
+        out_audio = data.get("output_audio") or {}
+        if out_audio.get("data"):
+            return _b64.b64decode(out_audio["data"])
+    except Exception:
+        pass
+
+    # Fallback: gemini-2.5-flash-preview-tts via generateContent (returns raw PCM L16)
+    fb_prompt = f"Read this aloud naturally in {lang_tag} with a warm, clear human voice (no intro):\n\n{cleaned}"
+    fb_payload = {
+        "contents": [{"parts": [{"text": fb_prompt}]}],
+        "generationConfig": {
+            "responseModalities": ["AUDIO"],
+            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Kore"}}},
+        },
+    }
+    fb_req = _urlreq.Request(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent",
+        data=_json.dumps(fb_payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+        method="POST",
+    )
+    try:
+        with _urlreq.urlopen(fb_req, timeout=45) as resp:
+            data = _json.loads(resp.read().decode("utf-8"))
+    except _urlerr.HTTPError as e:
+        detail = e.read().decode("utf-8", errors="ignore")[:240]
+        raise RuntimeError(f"TTS request failed ({e.code}): {detail}") from e
+
+    parts = (((data.get("candidates") or [{}])[0]).get("content") or {}).get("parts") or []
+    for p in parts:
+        inline = p.get("inlineData") or {}
+        if inline.get("data"):
+            raw = _b64.b64decode(inline["data"])
+            mime = str(inline.get("mimeType") or "").lower()
+            if "wav" in mime or raw[:4] == b"RIFF":
+                return raw
+            return _pcm_to_wav(raw, 24000, 1, 2)
+    raise RuntimeError("Voice model returned no audio.")
+

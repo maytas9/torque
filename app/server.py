@@ -1,7 +1,7 @@
 import hmac
 import os
 from dotenv import load_dotenv
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory, Response
 from app.admin import (
     delete_law_pdf,
     get_rebuild_status,
@@ -173,6 +173,50 @@ def admin_rebuild_status():
         "chunks": get_chunk_count(),
         "rebuild": get_rebuild_status(),
     })
+
+
+# === Torque v2 Routes: Laws Library, Search, Natural Gemini TTS ===
+def _tq_ask_mod():
+    try:
+        from app import ask as _m
+        return _m
+    except ImportError:
+        import ask as _m
+        return _m
+
+
+@app.route("/api/laws")
+def api_list_laws():
+    return jsonify(_tq_ask_mod().list_laws())
+
+
+@app.route("/api/search")
+def api_search_laws():
+    q = (request.args.get("q") or "").strip()
+    doc = (request.args.get("doc") or "").strip()
+    if not q:
+        return jsonify({"results": []})
+    return jsonify({"results": _tq_ask_mod().search_chunks(q, doc_filter=doc, limit=15)})
+
+
+@app.route("/api/tts", methods=["POST"])
+def api_tts():
+    data = request.get_json(silent=True) or {}
+    text = str(data.get("text") or "").strip()
+    language = str(data.get("language") or "en").strip().lower()
+    if not text:
+        return jsonify({"error": "No text provided for speech synthesis."}), 400
+    try:
+        wav_bytes = _tq_ask_mod().synthesize_speech(text, language=language)
+        return Response(wav_bytes, mimetype="audio/wav", headers={"Cache-Control": "no-store"})
+    except RuntimeError as e:
+        msg = str(e)
+        code = 503 if "GEMINI_API_KEY" in msg else 502
+        return jsonify({"error": msg}), code
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    except Exception as e:
+        return jsonify({"error": f"Could not generate natural audio: {e}"}), 502
 
 
 if __name__ == "__main__":

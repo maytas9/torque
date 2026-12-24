@@ -43,6 +43,7 @@
 
         <div class="nav-actions">
           <button id="team-btn" type="button" class="btn btn-ghost btn-sm"><span class="label-full">Team LearnLoop</span><span class="label-short">Team</span></button>
+          <button id="laws-btn" type="button" class="btn btn-ghost btn-sm">Laws</button>
           <button id="history-btn" type="button" class="btn btn-ghost btn-sm">
             History <span id="history-count" class="count-pill" hidden>0</span>
           </button>
@@ -228,6 +229,31 @@
       </div>
       <div id="history-list" class="drawer-body"></div>
     </aside>
+
+    <!-- Laws Library Slide-In Drawer -->
+    <div id="laws-backdrop" class="drawer-backdrop" hidden></div>
+    <aside id="laws-drawer" class="drawer laws-drawer" aria-label="Indexed Laws Library" hidden>
+      <div class="drawer-head">
+        <div>
+          <h2 class="drawer-title">Laws Library</h2>
+          <p class="drawer-sub">14 indexed statutes · instant text search</p>
+        </div>
+        <button id="close-laws-btn" type="button" class="btn btn-ghost btn-icon" aria-label="Close laws library">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+      <div class="laws-search-bar">
+        <input id="laws-search-input" type="search" class="field-input" placeholder="Search exact statute text (e.g. creche, overtime, 18 years)..." aria-label="Search indexed laws" />
+        <div id="laws-filter-chip" class="laws-filter-chip" hidden>
+          <span id="laws-filter-label"></span>
+          <button id="laws-filter-clear" type="button" aria-label="Clear law filter">×</button>
+        </div>
+      </div>
+      <div id="laws-drawer-body" class="drawer-body"></div>
+    </aside>
+
 
     <!-- Meet the Team Modal -->
     <div id="team-backdrop" class="team-backdrop" hidden></div>
