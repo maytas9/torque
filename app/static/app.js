@@ -1007,102 +1007,112 @@ if (excerptBackdrop) excerptBackdrop.addEventListener("click", () => closeOverla
 
 // === Animated Movable Mine Worker Mascot ===
 (function () {
-  const widget = document.getElementById("miner-widget");
-  const avatar = document.getElementById("miner-avatar");
-  const bubble = document.getElementById("miner-bubble");
-  const bubbleText = document.getElementById("miner-bubble-text");
-  const pupils = document.getElementById("miner-pupils");
-  const hideBtn = document.getElementById("miner-hide-btn");
-  const restoreBtn = document.getElementById("miner-restore-btn");
-  if (!widget || !avatar) return;
+  function initMinerMascot() {
+    const widget = document.getElementById("miner-widget");
+    const avatar = document.getElementById("miner-avatar");
+    const bubble = document.getElementById("miner-bubble");
+    const bubbleText = document.getElementById("miner-bubble-text");
+    const pupils = document.getElementById("miner-pupils");
+    const hideBtn = document.getElementById("miner-hide-btn");
+    const restoreBtn = document.getElementById("miner-restore-btn");
+    if (!widget || !avatar || widget.dataset.minerReady === "1") return;
+    widget.dataset.minerReady = "1";
 
-  const TIPS = [
-    "Hi! I'm Torque Miner — ask me any Indian mining law!",
-    "Upload a mining PDF circular and I'll explain it simply!",
-    "Describe an incident — I'll auto-build an action playbook!",
-    "Need Hindi or Kannada? Switch the language dropdown!",
-    "Tap Laws in the top bar to search all 14 statutes instantly!",
-    "Drag me anywhere on the screen!",
-  ];
-  let tipIdx = 0;
-  let bubbleTimer = null;
+    const TIPS = [
+      "Hi! I'm Torque Miner — ask me any Indian mining law!",
+      "Upload a mining PDF circular and I'll explain it simply!",
+      "Describe an incident — I'll auto-build an action playbook!",
+      "Need Hindi or Kannada? Switch the language dropdown!",
+      "Tap Laws in the top bar to search all 14 statutes instantly!",
+      "Drag me anywhere on the screen!",
+    ];
+    let tipIdx = 0;
+    let bubbleTimer = null;
 
-  function showBubble(text, ms = 4200) {
-    if (!bubble || !bubbleText) return;
-    bubbleText.textContent = text;
-    bubble.classList.add("is-visible");
-    clearTimeout(bubbleTimer);
-    bubbleTimer = setTimeout(() => bubble.classList.remove("is-visible"), ms);
-  }
+    function showBubble(text, ms = 4200) {
+      if (!bubble || !bubbleText) return;
+      bubbleText.textContent = text;
+      bubble.classList.add("is-visible");
+      clearTimeout(bubbleTimer);
+      bubbleTimer = setTimeout(() => bubble.classList.remove("is-visible"), ms);
+    }
 
-  setTimeout(() => showBubble(TIPS[0], 5000), 650);
+    setTimeout(() => showBubble(TIPS[0], 5000), 650);
 
-  if (pupils) {
+    if (pupils) {
+      window.addEventListener("pointermove", (e) => {
+        const rect = avatar.getBoundingClientRect();
+        const dx = e.clientX - (rect.left + rect.width / 2);
+        const dy = e.clientY - (rect.top + rect.height / 2);
+        const dist = Math.hypot(dx, dy) || 1;
+        const maxMove = 2.4;
+        const tx = (dx / dist) * Math.min(maxMove, dist / 60);
+        const ty = (dy / dist) * Math.min(maxMove, dist / 60);
+        pupils.setAttribute("transform", `translate(${tx.toFixed(2)}, ${ty.toFixed(2)})`);
+      }, { passive: true });
+    }
+
+    let dragging = false, moved = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+    avatar.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      e.preventDefault();
+      dragging = true;
+      moved = false;
+      const rect = widget.getBoundingClientRect();
+      startX = e.clientX;
+      startY = e.clientY;
+      origLeft = rect.left;
+      origTop = rect.top;
+      widget.style.left = `${origLeft}px`;
+      widget.style.top = `${origTop}px`;
+      widget.style.bottom = "auto";
+      widget.style.right = "auto";
+      widget.classList.add("is-dragging");
+      try { avatar.setPointerCapture(e.pointerId); } catch {}
+    });
+
     window.addEventListener("pointermove", (e) => {
-      const rect = avatar.getBoundingClientRect();
-      const dx = e.clientX - (rect.left + rect.width / 2);
-      const dy = e.clientY - (rect.top + rect.height / 2);
-      const dist = Math.hypot(dx, dy) || 1;
-      const maxMove = 2.4;
-      const tx = (dx / dist) * Math.min(maxMove, dist / 60);
-      const ty = (dy / dist) * Math.min(maxMove, dist / 60);
-      pupils.setAttribute("transform", `translate(${tx.toFixed(2)}, ${ty.toFixed(2)})`);
-    }, { passive: true });
-  }
+      if (!dragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (Math.hypot(dx, dy) > 4) moved = true;
+      const maxL = Math.max(8, window.innerWidth - widget.offsetWidth - 8);
+      const maxT = Math.max(8, window.innerHeight - widget.offsetHeight - 8);
+      widget.style.left = `${Math.min(maxL, Math.max(8, origLeft + dx))}px`;
+      widget.style.top = `${Math.min(maxT, Math.max(8, origTop + dy))}px`;
+    });
 
-  let dragging = false, moved = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+    function endDrag() {
+      if (!dragging) return;
+      dragging = false;
+      widget.classList.remove("is-dragging");
+      if (!moved) {
+        tipIdx = (tipIdx + 1) % TIPS.length;
+        showBubble(TIPS[tipIdx], 4200);
+      }
+    }
 
-  avatar.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 && e.pointerType === "mouse") return;
-    dragging = true;
-    moved = false;
-    const rect = widget.getBoundingClientRect();
-    startX = e.clientX;
-    startY = e.clientY;
-    origLeft = rect.left;
-    origTop = rect.top;
-    widget.style.left = `${origLeft}px`;
-    widget.style.top = `${origTop}px`;
-    widget.style.bottom = "auto";
-    widget.style.right = "auto";
-    widget.classList.add("is-dragging");
-    avatar.setPointerCapture(e.pointerId);
-  });
+    window.addEventListener("pointerup", endDrag);
+    window.addEventListener("pointercancel", endDrag);
 
-  avatar.addEventListener("pointermove", (e) => {
-    if (!dragging) return;
-    const dx = e.clientX - startX;
-    const dy = e.clientY - startY;
-    if (Math.hypot(dx, dy) > 4) moved = true;
-    const maxL = Math.max(8, window.innerWidth - widget.offsetWidth - 8);
-    const maxT = Math.max(8, window.innerHeight - widget.offsetHeight - 8);
-    widget.style.left = `${Math.min(maxL, Math.max(8, origLeft + dx))}px`;
-    widget.style.top = `${Math.min(maxT, Math.max(8, origTop + dy))}px`;
-  });
-
-  function endDrag() {
-    if (!dragging) return;
-    dragging = false;
-    widget.classList.remove("is-dragging");
-    if (!moved) {
-      tipIdx = (tipIdx + 1) % TIPS.length;
-      showBubble(TIPS[tipIdx], 4200);
+    if (hideBtn && restoreBtn) {
+      hideBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        widget.hidden = true;
+        restoreBtn.hidden = false;
+      });
+      restoreBtn.addEventListener("click", () => {
+        widget.hidden = false;
+        restoreBtn.hidden = true;
+        showBubble("I'm back! Need help with a law?", 3200);
+      });
     }
   }
 
-  avatar.addEventListener("pointerup", endDrag);
-  avatar.addEventListener("pointercancel", endDrag);
-
-  if (hideBtn && restoreBtn) {
-    hideBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      widget.hidden = true;
-      restoreBtn.hidden = false;
-    });
-    restoreBtn.addEventListener("click", () => {
-      widget.hidden = false;
-      restoreBtn.hidden = true;
-      showBubble("I'm back! Need help with a law?", 3200);
-    });
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initMinerMascot, { once: true });
+  } else {
+    initMinerMascot();
   }
 })();
